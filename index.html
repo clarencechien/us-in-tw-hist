@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#142f31">
+  <link rel="icon" href="data:,">
+  <title>臺北時光地圖 ︱ 圓山・1944–1960 年代</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<header>
+  <svg class="emblem" viewBox="0 0 50 44" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="29" cy="10" r="6.5" fill="currentColor" stroke="none"/>
+    <path d="M2 29 17 10l12 15 6-8 13 12M9 29l9-11 6 8M30 29l5-6 6 6M2 33h46M8 37h34M16 41h18"/>
+  </svg>
+  <h1>臺北時光地圖</h1><span class="english">TAIPEI TIME ATLAS</span>
+  <nav>
+    <button id="index" data-icon="list">地點索引</button>
+    <button id="labels" role="switch" aria-checked="true">地名標示<i></i></button>
+    <button id="about" data-icon="book">史料說明</button>
+  </nav>
+</header>
+<main>
+  <div id="viewport"></div>
+  <div id="markers"></div>
+  <div class="views toolbar">
+    <button id="perspective" data-icon="cube" aria-pressed="true">航拍視角</button>
+    <button id="top" data-icon="map" aria-pressed="false">垂直俯瞰</button>
+  </div>
+  <button id="compass" aria-label="回到正北" title="回到正北">
+    <svg viewBox="-40 -40 80 80" fill="none">
+      <circle r="37" fill="#fff9eaf0" stroke="#fff9ed"/>
+      <circle r="32" stroke="#887950" stroke-width=".7" stroke-dasharray="1 4.025"/>
+      <text x="0" y="-20" text-anchor="middle" fill="#1c3835" font-size="12" font-weight="bold" font-family="Georgia">N</text>
+      <path d="M0-17 7 2 0 0-7 2Z" fill="#bd4d35"/><path d="M0-17V0L7 2Z" fill="#873828"/>
+      <path d="M0 23 7 2 0 0-7 2Z" fill="#214341"/><path d="M0 23V0L-7 2Z" fill="#547572"/>
+      <circle cy="1" r="2.2" fill="#ffedbe"/>
+    </svg>
+  </button>
+  <div class="camera toolbar">
+    <button id="plus" data-icon="plus" aria-label="放大" title="放大"></button>
+    <button id="minus" data-icon="minus" aria-label="縮小" title="縮小"></button>
+    <button id="home" data-icon="locate" aria-label="重設視角" title="重設視角"></button>
+    <button id="fullscreen" data-icon="expand" aria-label="全螢幕" title="全螢幕"></button>
+  </div>
+  <div id="hint" data-icon="mouse">拖曳旋轉　·　滾輪縮放　·　點選地名</div>
+  <div id="accuracy">依航拍圖推估重建</div>
+  <section id="timeline" aria-label="歷史時間軸">
+    <div class="event">
+      <div class="date"><strong id="year"></strong><span id="month"></span></div>
+      <div class="story" aria-live="polite"><h2></h2><p></p></div>
+      <div class="player">
+        <button id="prev" data-icon="prev" aria-label="上一個年代" title="上一個年代"></button>
+        <button id="play" data-icon="play" aria-label="播放時間軸" title="從當前節點播放，到末端則從頭播放"></button>
+        <button id="next" data-icon="next" aria-label="下一個年代" title="下一個年代"></button>
+      </div>
+    </div>
+    <div id="ticks"></div>
+  </section>
+  <aside id="drawer" hidden>
+    <div class="panelhead"><h2>地點索引</h2><button data-icon="close" aria-label="關閉"></button></div>
+    <input type="search" placeholder="搜尋這個年代的地點" aria-label="搜尋地點">
+    <div id="list"></div>
+  </aside>
+  <aside id="detail" hidden>
+    <div class="panelhead"><h2></h2><button data-icon="close" aria-label="關閉"></button></div>
+    <p></p><button id="focus" data-icon="locate">移至此處</button>
+  </aside>
+  <dialog id="sources">
+    <div class="panelhead"><h2>史料與重建說明</h2><button data-icon="close" aria-label="關閉"></button></div>
+    <h3>從中山北路向北望</h3>
+    <p>本圖以一張標有「台北，台灣 1960 年代」的斜航拍照片為依據，依道路、橋梁、河彎與建物相對位置手工建模。照片的確切年份與拍攝者待考。視野集中在圓山與中山北路三段，遠山和周邊市街為示意，遠處地名僅提示方位。</p>
+    <h3>怎麼讀時間軸</h3>
+    <p>1945 年日本宣布投降、簽署降書、在臺北舉行受降典禮，是三件相繼發生的事。在臺受降由中華民國代表執行。美軍顧問團於 1951 年來臺，協防司令部於 1955 年成立。</p>
+    <p>時間軸以事件為界。戰前景觀、神宮拆建和營區出現先後為推估。單位成立年份並不代表各棟建築落成或遷入的日期。模型沿用同一河道，未逐年還原地形、戰損及每棟建築。</p>
+    <h3>延伸查考</h3>
+    <div class="links">
+      <a href="https://www.archives.gov/milestone-documents/surrender-of-japan" target="_blank" rel="noopener">美國國家檔案館 · 日本降書</a>
+      <a href="https://www.archives.gov.tw/" target="_blank" rel="noopener">國家檔案館 · 臺灣受降與戰後接收</a>
+      <a href="https://history.state.gov/historicaldocuments/frus1955-57v02" target="_blank" rel="noopener">美國國務院 · 1955–1957 年外交文件，中國卷</a>
+      <a href="https://gissrv4.sinica.edu.tw/gis/taipei.aspx" target="_blank" rel="noopener">中央研究院 · 臺北市百年歷史地圖</a>
+    </div>
+    <h3>操作方式</h3>
+    <p>拖曳旋轉，右鍵拖曳平移，滾輪縮放。觸控可用兩指縮放與平移。按左右方向鍵切換年代，Esc 關閉面板。</p>
+    <!-- downloads -->
+  </dialog>
+  <div id="loading">正在重建圓山景觀…</div>
+</main>
+<script type="module" src="/src/main.js"></script>
+</body></html>
