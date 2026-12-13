@@ -19,21 +19,23 @@ export function columnAngle(change,metres){
 export function armPose(side,turn){
   const rotation=tilt.clone().multiply(new T.Quaternion().setFromAxisAngle(up,turn+side*sideAngle))
   const grip=v(side*.193,0,0).applyQuaternion(rotation).add(hub)
-  // Solve to the metacarpals so the wrist follows the forearm instead of
-  // pitching backwards with the plane of the steering column.
-  const palm=v(side*.014,-.004,.023).applyQuaternion(rotation).add(grip)
+  const palm=v(side*.012,-.002,.022).applyQuaternion(rotation).add(grip)
   const shoulder=v(-.395+side*.176,1.312,.448)
-  const reach=lowerLength+.073
-  // Intersect two spheres. The outward, downward pole keeps elbows away
-  // from the ribcage and prevents a flip as a hand crosses the top arc.
-  const axis=palm.clone().sub(shoulder)
-  const distance=axis.length()
-  axis.normalize()
-  const foot=(armLength**2-reach**2+distance**2)/(2*distance)
-  const pole=v(side*.24,-1,.34).projectOnPlane(axis).normalize()
-  const elbow=shoulder.clone().addScaledVector(axis,foot)
-    .addScaledVector(pole,Math.sqrt(Math.max(0,armLength**2-foot**2)))
-  const wrist=elbow.clone().lerp(palm,lowerLength/reach)
+  function elbowFor(target,reach){
+    const axis=target.clone().sub(shoulder)
+    const distance=axis.length()
+    axis.normalize()
+    const foot=(armLength**2-reach**2+distance**2)/(2*distance)
+    const pole=v(side*.36,-1,.34).projectOnPlane(axis).normalize()
+    return shoulder.clone().addScaledVector(axis,foot)
+      .addScaledVector(pole,Math.sqrt(Math.max(0,armLength**2-foot**2)))
+  }
+  // Let the heel of the hand sit behind the wheel. Only part of the
+  // forearm twist reaches the palm, even at the top of a turn.
+  const rest=v(-side*.19,-.29,.94).applyQuaternion(rotation)
+  const relaxed=elbowFor(palm,lowerLength+.073).sub(palm).normalize()
+  const wrist=palm.clone().addScaledVector(rest.lerp(relaxed,.565).normalize(),.073)
+  const elbow=elbowFor(wrist,lowerLength)
   return {rotation,grip,shoulder,elbow,wrist,palm}
 }
 
@@ -154,12 +156,13 @@ function lowerArm(side){
   geo.attributes.normal.setUsage(T.DynamicDrawUsage)
   for(let i=0;i<position.count;i++){
     const t=(position.getZ(i)+.126)/.459,theta=2*Math.PI*i/segments
-    const shade=.48+.49*T.MathUtils.smoothstep(t,.065,.18)
+    const shade=.45+.45*T.MathUtils.smoothstep(t,.065,.18)
     colors.push(shade,shade,shade)
-    const spread=T.MathUtils.smoothstep(t,.8,.99)
-    const at=41*Math.asin(Math.sin(theta))/(Math.PI/2)
-    const u=T.MathUtils.lerp(268+157*t+23*Math.sin(theta)+8*Math.cos(theta),426+at*.55,spread)
-    const v=T.MathUtils.lerp(471-241*t+17*Math.cos(theta)+18*Math.sin(theta),255+at*.23+(.325-position.getZ(i))*490,spread)
+    const spread=T.MathUtils.smoothstep(t,.73,.85)
+    const across=Math.asin(Math.sin(theta))*2/Math.PI
+    const hand=T.MathUtils.clamp((position.getZ(i)-lowerLength)/.073,0,1)
+    const u=T.MathUtils.lerp(260+158*t-28*Math.sin(theta),398+56*hand-26*across,spread)
+    const v=T.MathUtils.lerp(474-209*t-22*Math.sin(theta),292-74*hand-44*across,spread)
     uv.setXY(i,u/512,1-v/512)
   }
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
@@ -172,7 +175,7 @@ function shapeArm(geo,pose,side){
   const lower=wrist.clone().sub(elbow).normalize()
   const bendAxis=upper.clone().cross(lower).normalize()
   const palmAxis=v(1,0,0).applyQuaternion(rotation)
-  const normal=v(0,0,1).applyQuaternion(rotation)
+  const reach=pose.palm.clone().sub(wrist).normalize()
   const p=geo.attributes.position
   const axis=v(),x=v(),y=v(),centre=v(),point=v(),knuckle=v()
   sections.forEach(([d,rx,ry],i)=>{
@@ -180,15 +183,20 @@ function shapeArm(geo,pose,side){
     // axis down the arm and rotate towards the knuckles near the wrist.
     const arc=.069
     const fold=T.MathUtils.clamp((d+arc)/(2*arc),0,1)
-    const spread=T.MathUtils.smoothstep(d,.238,.325)
+    const spread=T.MathUtils.smoothstep(d,.251,.325)
     axis.lerpVectors(upper,lower,fold).normalize()
     x.lerpVectors(bendAxis,palmAxis,T.MathUtils.smoothstep(d,.08,.30)).projectOnPlane(axis).normalize()
-    if(spread>0)axis.lerp(point.copy(normal).negate(),spread).normalize()
+    axis.lerp(reach,T.MathUtils.smoothstep(d,.192,.29)).normalize()
     x.projectOnPlane(axis).normalize()
     y.crossVectors(x,axis).normalize()
     centre.copy(elbow)
     if(Math.abs(d)<arc)centre.addScaledVector(upper,-arc*(1-fold)**2).addScaledVector(lower,arc*fold*fold)
-    else centre.addScaledVector(d<0?upper:lower,d)
+    else if(d>.214){
+      // A tangent fillet across the wrist avoids a hard kink at the joint.
+      const f=T.MathUtils.clamp((d-.214)/.076,0,1)
+      centre.copy(wrist).addScaledVector(lower,-.038*(1-f)**2)
+        .addScaledVector(reach,.038*f*f+Math.max(0,d-.29))
+    }else centre.addScaledVector(d<0?upper:lower,d)
     for(let j=0;j<segments;j++){
       const phi=2*Math.PI*j/segments
       point.copy(centre).addScaledVector(x,rx*Math.cos(phi)).addScaledVector(y,ry*Math.sin(phi))
@@ -199,10 +207,15 @@ function shapeArm(geo,pose,side){
         const h=k<4?-40.5+k*4.5:k<8?-22.5+(k-4)*5:k<12?-2.5+(k-8)*5.5:19.5+(k-12)*5.5
         const rise=Math.sin(k*Math.PI/4)**2
         const edge=((k-8)/8)**2
-        const width=Math.sign(Math.cos(phi))*Math.sqrt(Math.max(0,1-edge*edge))*(.9+.1*rise)
-        const back=side*width
-        const depth=20+(.325-d)*810+back*6+1.4*rise
-        wrapRim(knuckle,side,14+back*rx*780,h,depth)
+        const back=side*Math.sign(Math.cos(phi))*Math.sqrt(Math.max(0,1-edge*edge))
+        const t=(.325-d)/.073
+        const breadth=back*(11+9*t+1.6*rise)
+        const depth=20+58*t+back*(6+1.3*rise)-h*.205+2*edge
+        // Flatten the palm against the tube where the index finger
+        // meets it, leaving a little clearance for the triangle edges.
+        const radial=14-17*t+breadth
+        const clearance=Math.sqrt(Math.max(0,12.6**2-radial**2))
+        wrapRim(knuckle,side,radial,h-34*t,Math.max(clearance,depth))
           .applyQuaternion(rotation).add(pose.grip)
         point.lerp(knuckle,spread)
       }
@@ -220,7 +233,11 @@ export function steeringRig(car,skinMap){
     return new T.MeshLambertMaterial({map,emissiveMap:map,emissive:0xffffff,
       emissiveIntensity:fill,color:new T.Color().setScalar(1-fill),side:T.DoubleSide})
   }
-  const sleeveSkin=material(skinMap,.3)
+  const sleeveSkin=material(skinMap,.38)
+  sleeveSkin.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb;')
+  }
   sleeveSkin.vertexColors=true
   const shirt=material(twill(),.18)
   shirt.vertexColors=true

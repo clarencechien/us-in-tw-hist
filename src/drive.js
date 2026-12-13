@@ -38,13 +38,13 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   const wheels=[]
   const passing=passingCars(scene,render)
   let portrait,steerAngle=0,streetTime=0
-  function occupants(visible,inside,angle){
+  function occupants(visible,inside,angle,headTurn){
     if(!car)return
     car.getObjectByName('driver').visible=visible
     car.getObjectByName('officer').visible=!inside&&visible
     const {face,turn}=portrait
     face.visible=visible&&face.material.map.image!=null
-    turn(angle,visible)
+    turn(angle,visible,headTurn)
     car.getObjectByName('head').visible=visible&&!face.visible
     for(const wheel of wheels.slice(2)){
       wheel.rotation.order='YXZ'
@@ -215,7 +215,7 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
       $('#compass svg').style.transform='rotate('+Math.atan2(-look.x,-look.z)+'rad)'
       return
     }
-    occupants(true,seat&&lift<.005,state.steering)
+    occupants(true,seat&&lift<.005,state.steering,reduced?0:state.headTurn)
     for(const wheel of wheels)wheel.rotation.x=-d/.39
     const motion=reduced?0:Math.min(1,state.speed/8)
     const swing=(Math.sin(d*.056)*.022+Math.sin(d*.017)*.046)*motion

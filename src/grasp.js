@@ -4,9 +4,9 @@ import * as T from 'three'
 // rim and Z faces the driver. Bend the grasp around both radii of the
 // wheel, including the falloff near the little finger.
 const R=193,step=10
-const sizes=[.84,.96,1,.97]
+const sizes=[.81,.964,1,.94]
 const centres=[-31,-12,8.8,30.5]
-const radii=[9,10.1,10.35,10.25]
+const radii=[8.8,9.7,10.15,10.1]
 const arc=[
   // Angle around the tube, thickness, longitudinal shift, skin tone.
   [.90,1.15,0,.92],[1.17,1.12,.12,1.01],[1.45,1.06,.28,.99],
@@ -44,16 +44,20 @@ export function addDigits(geo,side){
     }
     for(const [theta,thickness,shift,tone] of arc){
       const ring=[],taper=T.MathUtils.smoothstep(theta,1.3,4.2)
-      const angle=theta-(1-sizes[i])*taper*3.2
-      const y=centres[i]+shift*(1.8-i*.75)
-      const r=radii[i]*thickness
-      const rho=12+r+.12+2.1*(1-T.MathUtils.smoothstep(theta,.87,1.5))
+      const lead=[-.26,-.12,.012,.105][i]
+      const angle=theta+lead*(1-taper)-(1-sizes[i])*taper*3.2
+      const y=centres[i]+shift*(3.2-i*.5)
+      const r=radii[i]*thickness*.955
+      const knuckle=1-T.MathUtils.smoothstep(theta,1,1.84)
+      const rho=12+r+.12+2.3*knuckle
       const move=T.MathUtils.smoothstep(theta,1.55,3.91)
       for(let j=0;j<step;j++){
         const phi=(j-2)*2*Math.PI/step
         const s=Math.sin(phi),c=Math.cos(phi)
-        const thick=rho+r*c
-        const at=y+s*r
+        // Flatten the tops of the proximal joints where skin still
+        // spans the knuckles. Round off each digit towards the pads.
+        const thick=rho+r*c+knuckle*(1.2-2.1*Math.max(0,c))
+        const at=y+s*r*(1-.09*knuckle)
         const x=thick*Math.sin(angle),z=thick*Math.cos(angle)
         const next=angle-move*(i===0?.23:.16)
         const loose=thick+move*(i===0?2.65:1.55)
@@ -64,9 +68,13 @@ export function addDigits(geo,side){
         base.push(point.x,point.y,point.z)
         wrapRim(point,side,loose*Math.sin(next),at,loose*Math.cos(next))
         flex.push(point.x,point.y,point.z)
-        const ao=tone*(.67+.33*T.MathUtils.smoothstep(c,-1,.1))*(.82+.18*c*c)
-        colors.push(ao,ao,ao)
-        uv.push((420+at*.55+x*.36)/512,1-(241+at*.23+z*.64)/512)
+        const seam=(s<0&&i>0)||(s>0&&i<3)
+        const shade=seam?.46+.54*T.MathUtils.smoothstep(Math.abs(c),.24,.95):.92
+        const ao=tone*(.46+.54*T.MathUtils.smoothstep(c,-1,.25))*shade
+        colors.push(ao,ao*.96,ao*.93)
+        const u=454+Math.min(25,(theta-.74)*29)-at*.47
+        const v=218-1.31*at+6*(1-c)
+        uv.push(u/512,1-v/512)
       }
       for(let j=0;j<step;j++){
         const a=(j+1)%step
@@ -107,20 +115,23 @@ export function addDigits(geo,side){
 // The thumb crosses the near face of the rim. Its pad rests on the
 // inner curve while the fingertips curl around from the opposite side.
 export function thumb(side){
-  const path=[[5,-25,39,15],[-3,-17,32,17],[-12,-6,26,14.5],[-15,6,20,12.9],
-    [-18,16,15.4,11.7],[-19,23,13.7,11.1],[-19,29,12.2,11.6],
-    [-19,36,10.4,10.4],[-18,42,10.8,9.2],[-18,46,10.8,7],[-18,48,10.8,4],[-18,49,11,.6]]
+  const path=[[4,-33,54,10],[1,-24,49,15],[-5,-9,42,18],[-10,4,33,16],
+    [-13,17,27,14.7],[-13,27,22.5,13],[-13,33,21,13.3],[-13,39,20.3,12.2],
+    [-13,44,19.5,11.7],[-13,50,19.4,10.7],[-13,55,19,9.6],[-13,59,18,7.6],
+    [-13,61,17.5,5],[-13,62,17,.6]]
   const pts=[],indices=[],uv=[],colors=[],n=16
   for(let i=0;i<path.length;i++){
     const [cx,cy,cz,r]=path[i]
-    const tone=i===5?.78:i<2?.83:1
+    const tone=i===7?.74:i<3?.86:1
     for(let j=0;j<n;j++){
       const t=j*2*Math.PI/n
-      const x=cx+Math.cos(t)*r,z=cz+Math.sin(t)*r*.91
+      const nail=i>=9&&i<=11&&j>=3&&j<=7
+      const x=cx+Math.cos(t)*r
+      const z=cz+(nail?.94-.25*Math.cos(t)**2:Math.sin(t)*.92)*r
       pts.push(wrapRim(new T.Vector3(),side,x,cy,z))
-      uv.push((435+cy*.43+z*.44)/512,1-(215-x*.95-cy*.51)/512)
-      const nail=i>=7&&i<=9&&j>=4&&j<=8
-      colors.push(tone,nail?1.19:tone,nail?1.22:tone)
+      const u=T.MathUtils.lerp(400,437,T.MathUtils.smoothstep(cy,-32,44))
+      uv.push((u+Math.cos(t)*11)/512,1-(239-cy*.65+Math.sin(t)*6)/512)
+      colors.push(nail?1.21:tone*.92,nail?1.4:tone*.92,nail?1.55:tone*.92)
       if(!i)continue
       const a=i*n+j,b=i*n+(j+1)%n
       indices.push(a-n,b-n,a,b-n,b,a)

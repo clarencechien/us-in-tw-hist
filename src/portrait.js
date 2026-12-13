@@ -57,19 +57,25 @@ function head(){
     const front=smooth(c,0,.65)
     const nose=bell(y-214,30)
     const lip=bell(y-271,18)
-    const central=bell(x,45-27*nose-12*lip)
+    const central=bell(x,55-35*nose-13*lip)
     const cheek=bell(Math.abs(x)-67,36)*bell(y-220,28)
     const nostril=bell(Math.abs(x)-20,10)*bell(y-228,7)
     const brow=bell(y-153,11)*bell(Math.abs(x)-56,40)
-    const forward=f+front*(central*relief+nostril*13+cheek*9+brow*5-7*bell(y-192,24)*bell(Math.abs(x)-48,30))
+    const forward=f+front*(central*relief*(1-.12*nose)+nostril*11+cheek*9+brow*5-7*bell(y-192,24)*bell(Math.abs(x)-48,30))
     // Model the helix and recessed concha on both sides of the skull.
     const ear=Math.hypot((f-234-.32*(y-216))/28,(y-216)/40)
     const pinna=bell(ear-.81,.22)*10+bell(ear,.88)*10+bell(ear-.46,.14)*3
-    const side=Math.sign(x)*(pinna+cheek*3)
-    const vertex=point(x+side,y,forward)
-    let u=forward+(c<0?4:-3),v=y
+    const side=Math.sign(x)*(pinna*.67+cheek*2)
+    // Ease in the angle of the mandible near the ear and pull the
+    // corners of the mouth back around the cheeks.
+    const jaw=bell(y-306,39)*bell(f-261,50)
+    const vertex=point(x+side+Math.sign(x)*5*jaw,y+4*jaw,forward)
+    let u=forward+4-7*smooth(c,-.3,.3),v=y
+    u+=5*lip*front*bell(Math.abs(x)-29,12)
+    v+=lip*1.8*bell(Math.abs(x)-23,11)
     if(y>338)v-=smooth(y,338,350)*8
-    const light=1-.21*bell(y-165,32)*front-.16*smooth(y,312,350)
+    const light=1-.34*bell(y-151,38)*front-.24*smooth(y,307,350)
+      -.16*bell(y-229,10)*bell(Math.abs(x)-22,12)*front
     return [vertex,u,v,light]
   })
 }
@@ -80,7 +86,7 @@ function neck(){
     [403,175,329,75],[432,170,328,72],[476,166,330,72]],
   (x,y,f,c)=>{
     const muscle=bell(f-(200+.58*(y-300)),18)*smooth(y,272,343)*3
-    return [point(x+Math.sign(x)*muscle,y,f),Math.min(316,f+6),Math.min(309+.22*(f-170),y),.88-.17*smooth(c,0,1)]
+    return [point(x+Math.sign(x)*muscle,y,f),Math.min(316,f+6),Math.min(311+.27*(f-170),y)+.29*Math.max(0,y-323),.86-.18*smooth(c,0,1)]
   },48)
 }
 
@@ -90,11 +96,14 @@ function collar(){
     [410,141,361,100],[438,132,377,111],[464,136,376,111],[485,141,365,103]],
     (x,y,f,c)=>{
       const fold=smooth(y,365,405)*(1-smooth(y,422,461))
-      const drop=(33*c+21*smooth(c,0,.96)+30*fold*bell(c-.59,.29))*(1-smooth(y,414,485))
-      const u=169+(f-143)*.43
-      const v=380+.86*(u-174)+.48*(y-359)
+      const lapel=bell(c-.61,.28)
+      const opening=smooth(c,.7,1)
+      const drop=(30*c+19*smooth(c,0,.96)+28*fold*lapel+29*opening)*(1-smooth(y,398,485))
+      const u=169+(f-143)*.39
+      const v=372+.97*(u-174)+.57*(y-359)
       const light=(y===410?.38:.89)-.28*smooth(y,417,472)
-      return [point(x,y+drop,f),u,v,light]
+      const edge=smooth(y,361,407)*(1-smooth(y,408,424))
+      return [point(x*(1+.14*edge*lapel),y+drop,f-12*opening+edge*lapel*16),u,v,light]
     },64)
 }
 
@@ -105,8 +114,8 @@ function cap(){
     [124,112,405,122],[132,111,405,122],[135,116,401,119]],(x,y,f,c,_,a)=>{
     const dy=-25*c*smooth(y,45,119)
     const ripple=(Math.sin(7*a+y/21)*2+Math.sin(13*a-y/16))*smooth(y,8,43)
-    const u=Math.min(367,264+(f-264)*.93)
-    return [point(x+ripple*Math.sin(a),y+dy,f+ripple*c),u,Math.max(18,y+dy-3),y>132?.65:1]
+    const u=Math.min(378,264+(f-264)*.93)
+    return [point(x+ripple*Math.sin(a),y+dy+5-4*smooth(y,16,122),f+ripple*c),u,Math.max(18,y+dy-3),y>132?.65:1]
   },64)
 }
 
@@ -134,7 +143,7 @@ function visor(){
   return meshData(points,uv,indices,tones)
 }
 
-function shades(){
+function shades(map){
   const wires=[],lenses=[]
   function wire(points,r){
     wires.push(new T.TubeGeometry(new T.CatmullRomCurve3(points),16,r*unit,7,false))
@@ -143,10 +152,10 @@ function shades(){
     const loop=[]
     for(let i=0;i<44;i++){
       const a=tau*i/44,u=Math.cos(a),v=Math.sin(a)
-      loop.push(point(s*(53+42*u),182+33*v-4*u,403-34*u-v))
+      loop.push(point(s*(53+40*u-3*v),180+32*v-5*u,403-32*u+v))
     }
     wires.push(new T.TubeGeometry(new T.CatmullRomCurve3(loop,true),48,1.65*unit,7,true))
-    const centre=point(s*53,182,412)
+    const centre=point(s*54,181,410)
     const points=[centre],indices=[]
     for(let i=1;i<=5;i++){
       loop.forEach((p,j)=>{
@@ -158,24 +167,27 @@ function shades(){
         else indices.push(k-44,k,l,l,l-44,k-44)
       })
     }
-    if(s===1)indices.reverse()
+    if(s===-1)indices.reverse()
     const g=new T.BufferGeometry().setFromPoints(points)
     g.setIndex(indices);g.computeVertexNormals()
     lenses.push(g)
-    wire([point(s*94,169,369),point(s*108,168,331),point(s*117,175,272),
+    wire([point(s*92,170,372),point(s*108,168,331),point(s*117,175,272),
       point(s*116,177,222),point(s*107,192,213)],2.2)
   }
-  for(const y of [154,173])wire([point(-28,y+5,423),point(0,y,431),point(28,y+5,423)],1.85)
-  const metal=new T.MeshStandardMaterial({color:0xb19a69,metalness:.48,roughness:.31})
-  const glass=new T.MeshPhongMaterial({color:0x302f28,specular:0x818986,shininess:32,side:T.DoubleSide})
+  for(const y of [154,173])wire([point(-21,y+4,429),point(0,y,434),point(21,y+4,429)],1.85)
+  const metal=new T.MeshStandardMaterial({color:0x958060,metalness:.48,roughness:.31})
+  const glass=new T.MeshPhongMaterial({color:0x27251e,specular:0x6c6a60,shininess:41,side:T.DoubleSide})
   // Reflect a soft horizon and sky in both convex lenses. No second
   // camera or environment capture is needed when the head moves.
   glass.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.uniforms.profile={value:map}
+    shader.fragmentShader='uniform sampler2D profile;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 ray = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
-      float sky = smoothstep(-0.08,0.14,ray.y);
+      float sky = smoothstep(-0.18,0.62,ray.y);
+      vec2 lens = vec2(389.+ray.x*11.,512.-(178.-ray.y*17.));
+      vec3 reflection=texture2D(profile,lens/512.).rgb;
       float glint = pow(max(0.,dot(ray,normalize(vec3(.46,.28,-.86)))),60.);
-      outgoingLight = outgoingLight*.42 + vec3(.045,.065,.087)*sky + vec3(.18,.22,.23)*glint;
+      outgoingLight = outgoingLight*.28 + reflection*.68 + vec3(.013,.019,.024)*sky + vec3(.14,.17,.18)*glint;
       #include <opaque_fragment>`)
   }
   return [new T.Mesh(mergeGeometries(wires),metal),new T.Mesh(mergeGeometries(lenses),glass)]
@@ -194,19 +206,28 @@ export function driverHead(map){
       float strip = (1.-smoothstep(5.,10.,wire))*smoothstep(235.,245.,px.x);
       vec4 cloth = texture2D(map,vMapUv);
       vec4 below = texture2D(map,vMapUv - vec2(0.,.029));
-      float socket = smoothstep(345.,368.,px.x)*smoothstep(133.,150.,px.y)*(1.-smoothstep(209.,226.,px.y));
-      vec2 uvSkin = vec2(317.+(px.x-350.)*.4,210.+(px.y-145.)*.38);
+      float edge = smoothstep(394.,416.,px.x);
+      float socket = smoothstep(328.,351.,px.x)*smoothstep(130.,148.,px.y)
+        *(1.-smoothstep(218.-17.*edge,232.-13.*edge,px.y));
+      float shadow=abs(px.y-(177.+.32*(px.x-299.)));
+      float line=(1.-smoothstep(5.,11.,shadow))*smoothstep(292.,321.,px.x);
+      strip=max(strip,line)*(1.-smoothstep(342.,362.,px.x));
+      vec2 uvSkin = vec2(304.+(px.x-350.)*.39,207.+(px.y-145.)*.58);
       vec4 skin = texture2D(map,vec2(uvSkin.x,512.-uvSkin.y)/512.);
+      // The atlas is a side view. Remap the top of the nose to a strip
+      // of skin so the dark border of the original lens cannot cross it.
       vec4 tint = mix(mix(cloth,below,strip),skin,socket);
+      vec4 bridge=texture2D(map,vec2(414.+.34*(px.x-414.),512.-(216.+.25*(px.y-208.)))/512.);
+      tint=mix(tint,bridge,smoothstep(396.,416.,px.x)*smoothstep(171.,198.,px.y)*(1.-smoothstep(211.,224.,px.y)));
       diffuseColor *= tint;
     `).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= tint.rgb * vColor.rgb;')
   }
   const face=new T.Mesh(surface,material)
   face.name='chauffeur'
-  face.add(...shades())
+  face.add(...shades(map))
   const neckline=new T.Mesh(collar(),material)
   face.add(neckline)
-  face.position.set(-.395,1.396,.415)
+  face.position.set(-.395,1.381,.413)
   neckline.name='collar'
   return face
 }

@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Raycaster,Texture,Vector3} from 'three'
 import {driverHead} from '../src/portrait.js'
+import {thumb} from '../src/grasp.js'
+import {tripFrame} from '../src/trip.js'
 import {armPose,steeringRig} from '../src/steering.js'
 
 test('the driver has two cheeks and a projecting nose under the glasses',()=>{
@@ -75,5 +77,53 @@ test('fingers join the palm and flex around the rim without slipping through it'
       const shift=p.distanceTo(right[j])
       assert.ok(shift>.001&&shift<.005)
     })
+  }
+})
+
+test('thumb pads oppose the fingers and palms stay outside the wheel',()=>{
+  const car=new Group(),rim=new Group(),hands=[]
+  rim.name='rim'
+  car.add(rim)
+  const steer=steeringRig(car,null)
+  car.traverse(part=>{
+    if(part.geometry?.userData.fingers)hands.push(part.geometry)
+  })
+  for(const [i,hand] of hands.entries()){
+    const side=i?1:-1
+    const pad=thumb(side).attributes.position
+    function radius(p){
+      return Math.hypot(Math.hypot(.193*side+p.x,p.y)-.193,p.z)
+    }
+    const point=new Vector3()
+    let contact=false
+    for(let j=0;j<pad.count;j++){
+      point.fromBufferAttribute(pad,j)
+      assert.ok(radius(point)>=.0119)
+      if(radius(point)<.013&&point.x*side<0&&point.z>0)contact=true
+    }
+    assert.ok(contact)
+    for(const angle of [-.81,0,.81]){
+      steer(angle,true)
+      const {grip,rotation}=armPose(side,angle)
+      rotation.invert()
+      for(let j=0;j<hand.userData.fingers.start;j++){
+        point.fromBufferAttribute(hand.attributes.position,j).sub(grip).applyQuaternion(rotation)
+        assert.ok(radius(point)>=.0119)
+      }
+    }
+  }
+})
+
+test('the driver looks into the bend before steering, then straightens up',()=>{
+  const approach=tripFrame(146)
+  assert.ok(approach.headTurn>.045&&Math.abs(approach.steering)<.02)
+  assert.ok(tripFrame(150).headTurn>.18)
+  assert.ok(tripFrame(215).headTurn<-.16)
+  assert.equal(Math.abs(tripFrame(230).headTurn),0)
+  let previous=0
+  for(let i=0;i<=230*10;i++){
+    const yaw=tripFrame(i/10).headTurn
+    assert.ok(Math.abs(yaw)<.26&&Math.abs(yaw-previous)<.045)
+    previous=yaw
   }
 })

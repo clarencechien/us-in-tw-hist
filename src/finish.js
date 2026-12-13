@@ -67,12 +67,12 @@ export function patina(car,render){
   const skin=new T.TextureLoader().load(grip,render)
   skin.colorSpace=T.SRGBColorSpace
   const steer=steeringRig(car,skin)
-  return {face,turn(angle,visible){
+  return {face,turn(angle,visible,headTurn){
     steer(angle,visible)
-    // Look into the bend around the base of the neck. Ignore small
-    // steering corrections on straight roads.
-    const lean=Math.sign(angle)*T.MathUtils.smoothstep(Math.abs(angle),.105,.74)
-    face.rotation.set(-.028*Math.abs(lean),.29*lean,-.037*lean,'YXZ')
+    // Manual driving has no known route ahead. In that mode follow the
+    // steering instead, ignoring minor wheel corrections on straights.
+    const yaw=headTurn??(.245*Math.sign(angle)*T.MathUtils.smoothstep(Math.abs(angle),.105,.74))
+    face.rotation.set(-.069-.11*Math.abs(yaw),yaw,-.15*yaw,'YXZ')
     collar.quaternion.copy(face.quaternion).invert()
   }}
 }

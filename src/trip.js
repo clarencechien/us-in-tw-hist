@@ -56,7 +56,12 @@ export function tripFrame(second){
   const delta=Math.atan2(mid.x-ahead.x,mid.z-ahead.z)-Math.atan2(back.x-mid.x,back.z-mid.z)
   const correction=.058*Math.sin(time*2.24)+.032*Math.sin(time*4.21)
   const steering=(columnAngle(delta,5.5)+correction)*MathUtils.smoothstep(speed,0,3)
+  // Follow the lane ahead independently of the wheel corrections.
+  // Use a fixed distance so the driver checks a bend before entering it.
+  const target=at(d+15)[2]
+  const bearing=Math.atan2(x-target.x,z-target.z)-heading
+  const headTurn=.255*Math.tanh(2.7*Math.sin(bearing))*MathUtils.smoothstep(speed,0,3)
   const lift=MathUtils.clamp((time-liftTime)/(orbit-liftTime),0,1)
   const chapter=chapters.findLastIndex(([start])=>time>=start)
-  return {time,index,distance,d,x,z,heading,slope,speed,steering,lift,chapter}
+  return {time,index,distance,d,x,z,heading,slope,speed,steering,headTurn,lift,chapter}
 }

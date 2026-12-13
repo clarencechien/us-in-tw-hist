@@ -20,7 +20,10 @@ test('hands stay on the steering rim with fixed arm lengths on both locks',()=>{
       close(elbow.distanceTo(shoulder),armLength)
       close(elbow.distanceTo(wrist),lowerLength)
       close(wrist.distanceTo(palm),.073)
-      close(elbow.distanceTo(palm),lowerLength+.073)
+      // The wrist is a joint. Test the two fixed segments and the bend
+      // instead of requiring a rigid line all the way to the palm.
+      const bend=wrist.clone().sub(elbow).angleTo(palm.clone().sub(wrist))
+      assert.ok(bend>Math.PI/9&&bend<Math.PI/4)
       assert.ok(elbow.y<shoulder.y)
     }
   }
