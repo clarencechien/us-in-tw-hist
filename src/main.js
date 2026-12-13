@@ -1,3 +1,4 @@
+import {bindPhotoViewer} from './photoViewer.js'
 import {chooseSaloon} from './saloon.js'
 import {skyLight} from './sky.js'
 import {roadMovie} from './reel.js'
@@ -38,6 +39,8 @@ const scene=new T.Scene(),camera=new T.PerspectiveCamera(40,1,2,6600)
 const canvas=document.createElement('canvas')
 const context=canvas.getContext('webgl2',{antialias:true,alpha:false})
 if(!context){
+  const browse=bindPhotoViewer(()=>{})
+  $('#about').onclick=()=>browse('圓山')
   $('#loading').textContent='這部裝置目前無法顯示 3D 全景。請開啟瀏覽器的硬體加速，並使用支援 WebGL 2 的瀏覽器重新載入。'
   throw new Error('WebGL 2 unavailable')
 }
@@ -577,7 +580,7 @@ function setTime(i){
   player.refreshStops()
 }
 document.addEventListener('keydown',e=>{
-  if($('#sources').open||$('#mapPanel').open)return
+  if(document.querySelector('dialog[open]'))return
   if(movie.active&&drawer.hidden&&detail.hidden){
     if(e.target.matches('input,select,textarea'))return
     if(!e.repeat&&['KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
@@ -606,7 +609,11 @@ document.addEventListener('keydown',e=>{
 resize()
 setTime(timeline.length-1)
 movie.open()
+const browse=bindPhotoViewer(()=>{pause();ride.brake()})
+$('#filmPhotos').onclick=()=>browse($('#chapter').textContent)
+$('#stopPhotos').onclick=()=>browse($('#stopName').textContent)
+$('#openSurvey').onclick=()=>browse(selection?.name||(movie.active?$('#chapter'):$('#stopName')).textContent)
 ride.ready.then(()=>{
   $('#loading').hidden=true
-  if(movie.active&&!document.hidden&&!reduced.matches&&!movie.playing&&movie.state.time===0&&!$('#mapPanel').open&&!$('#sources').open)movie.toggle()
+  if(movie.active&&!document.hidden&&!reduced.matches&&!movie.playing&&movie.state.time===0&&!document.querySelector('dialog[open]'))movie.toggle()
 })

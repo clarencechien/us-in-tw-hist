@@ -51,6 +51,21 @@
 - 行人在鏡頭附近才更新步態，最多同時顯示 72 人，共用四批實例幾何。升空後停止繪製行人。
 - 播放時以約 30 幀為上限，依實際繪製時間降低像素數，暫停後恢復。實際流暢度取決於裝置與 WebGL 硬體加速。
 
+## 逐站查航照
+
+[三張犁・四四南村](https://clarencechien.github.io/us-in-tw-hist/#photos-sisi)　[松山機場](https://clarencechien.github.io/us-in-tw-hist/#photos-airport)　[圓山](https://clarencechien.github.io/us-in-tw-hist/#photos-yuanshan)　[山仔后美軍宿舍](https://clarencechien.github.io/us-in-tw-hist/#photos-quarters)
+
+環城飛行和分站導覽合計 24 個查照地點。按「查航照」暫停在當站，也能從「史料說明」進入。可選圖層依[公開索引](https://github.com/cypresswoo/liugong_canal_map/blob/a4104c03fbc6b28f282bc57aeb1267e6cb8da670/data/layers.js)的經緯度範圍篩選。預設查 1965 年北市都發局圖層，可選中研院同年圖層，部分地區另有 1944、1963 和 1967 年。只有按「載入航照」後才向圖資單位請求影像。外部地圖另有現代底圖，請先確認歷史影像已顯示。
+
+| 查照地點 | 定位依據 | 照片可辨與尚待確認之處 |
+| --- | --- | --- |
+| 四四南村 | [2022 站點資料第 0070 站](https://github.com/NCUE-CS-AI-Applications-2026-Spring/dataset/blob/5307adb6ffd2643fd75b36b8c0ea58ed38913cf2/youbike_stations/taipei_youbike_stations.csv)在莊敬路與信義路口，鄰近信義公民會館 | 2007、2013 和 2024 年照片可辨保留眷舍，原聚落範圍、屋列數與周邊田界待查。 |
+| 松山機場 | [OurAirports 的 RCSS](https://github.com/davidmegginson/ourairports-data/blob/41d7249ba8ce1dee3e6224ef419b4796041b9206/airports.csv) | 劍潭山望東區的照片出現臺北 101，僅供辨認近年跑道與河岸。當年的機棚、停機坪及跑道端點待查。 |
+
+另比對[中研院 1969 CORONA 衛星影像的第三方目錄](https://github.com/kevinrose42/timemachine/blob/9456973a80cbd8d253484c2ead5fd9d96347bdf2/data/archives/taiwancorona.json)。12 個查照中心落在該目錄臺北區塊內，四四南村附近對應 `tw69_r7014_c13724`，松山機場對應 `tw69_r7012_c13724`。這些是地圖圖磚識別碼。查得索引，未讀到這些圖磚，無法確認地物或拍攝者。
+
+照片連結來自 [北市影像地圖](https://github.com/learnresearcher/taipei-image-map)、[Taiwan.md](https://github.com/frank890417/taiwan-md) 與 [Taiwan Historical Maps 圖卡](https://github.com/yunching0513/taiwan-historical-maps)。35 筆跨期照片及圖卡已逐張檢視，年份依圖說或檔名，部分僅為鄰近地景。原圖未打包。查照中心有來源者列出定位資料，其他採模型取景範圍。尚未用各地 1960 年代航照校正場景，空白圖磚不代表農田或空地。
+
 ## 臺北盆地街廓
 
 以聚落中心、鐵路、河岸與主要道路安排街廓，大稻埕、艋舺和城內採連棟街屋，往東逐漸過渡到平房、廠房和田地。天母與山仔后保留庭院，陽明山上以林地為主。舊城一般街廓以一至三層為主，外圍道路沿線留出成片空地。
@@ -88,7 +103,7 @@ npm test
 npm run build
 ```
 
-建置後可直接開啟 `dist/index.html`。Three.js、控制器、模型與樣式都在同一個 HTML 內，無須圖資服務或金鑰。延伸查考連結須連網。
+建置後可直接開啟 `dist/index.html`。Three.js、控制器、模型與樣式都在同一個 HTML 內，無須圖資服務或金鑰。查航照、照片和延伸查考連結須連網。
 
 拖曳旋轉，右鍵拖曳平移，滾輪縮放。手機用雙指縮放與平移。點選地名可看位置說明，或在地點索引裡搜尋當期地名。標籤過密時會自動隱藏一部分。航拍模式可用左右方向鍵逐段回看或前進，播放結束可從頭重播。
 

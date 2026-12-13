@@ -577,10 +577,41 @@ background:radial-gradient(ellipse at center,transparent 44%,#301d103b 98%),line
 /* The second reel uses the same film stock and a small frame edge. */
 .airborne .filmScrub{min-width:0}
 .airborne.film #viewport:before{box-shadow:inset 0 0 56px #23170a68,inset 0 0 0 4px #1c1711aa}
-@media(max-width:900px){
-  .airborne .reelBar{grid-template-columns:auto 1fr auto auto}
-}
 @media(max-width:374px){
   .airborne #chapters button:nth-child(2){display:flex}
   .airborne #chapters button{font-size:10px}
 }
+
+/* The film's seat control gives way to the photo index after take-off. */
+body:not(.airborne) #filmPhotos{display:none}
+#filmPhotos{border-radius:7px;padding:0 9px;background:#ffffff12;color:#ffda92}
+#stopPhotos{font-size:12px;color:#804421;text-decoration:underline;text-underline-offset:3px}
+#openSurvey,#fetchSurvey{border-radius:8px;background:var(--ink);color:var(--cream);padding:9px 14px}
+#survey{width:min(622px,95vw);padding:0 24px 15px;max-height:92dvh;font-size:15px;overscroll-behavior:contain}
+#survey .panelhead{position:sticky;top:0;padding:14px 0;z-index:1;background:var(--cream)}
+#survey h2{font-size:21px}
+#survey h3{border-top:1px solid #d7cfbb;padding-top:15px;font:700 18px var(--serif)}
+#survey small{font:13px system-ui;color:#8b4922;margin-left:6px}
+#survey a{color:#225d56;text-underline-offset:3px}
+#survey p{margin:9px 0;line-height:1.6}
+#survey .surveyMeta,#surveyStatus,#surveyMap{font-size:13px}
+.surveyRow{display:grid;gap:8px;grid-template-columns:1fr 1fr}
+.surveyRow select{min-width:0;width:100%;border:1px solid #b9baaa;background:#fffdf8;color:var(--ink);padding:8px;font:inherit;border-radius:7px}
+.surveyTools{display:flex;gap:6px;align-items:center;margin:12px 0}
+#surveyWidth{margin-left:auto;font-size:13px}
+#surveyPlus,#surveyMinus{height:36px;width:36px;border-radius:50%;border:1px solid #c4c0ae}
+#surveyFrame{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;background:repeating-linear-gradient(45deg,#d3cfbf 0 2px,#e4dfd0 2px 9px)}
+#surveyFrame img{position:absolute;width:50%;height:66.666667%}
+#surveyPhotos{display:grid;gap:5px}
+#surveyPhotos a{padding:7px 9px;background:#ede9dc;border-radius:6px;font-size:14px;text-decoration:none}
+#surveyPhotos a:hover{background:#e5ddc9;text-decoration:underline}
+@media(max-width:590px){
+  #survey{padding:0 14px 12px}
+  .surveyRow{grid-template-columns:1fr}
+  #fetchSurvey{padding:9px;font-size:14px}
+  #surveyWidth{font-size:11px}
+  #filmPhotos{padding:0 4px;font-size:12px}
+  .kicker{gap:4px}
+}
+
+@media(max-width:355px){.kicker #where{display:none}}

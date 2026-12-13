@@ -7,6 +7,12 @@ export const sources={
     url:'https://github.com/frank890417/taiwan-md/blob/f8bdccb3df5dfd9e47ab6db453aa7bcdc09dfe8a/knowledge/Geography/大稻埕.md',
     text:'地方史整理提到戰後的批發業與 1962 年迪化街的藥行。模型在舊街保留相連店面，這份資料無法確認各店的位置、層數或招牌。'
   },
+  airport:{
+    title:'松山機場與基隆河',
+    label:'北市影像地圖・從劍潭山眺望東區',
+    url:'https://github.com/learnresearcher/taipei-image-map/blob/c2852f8def687ee5e50f9610b70619d695961aa8/Taipei/Shilin/街上地區/劍潭山/眺望東區.jpg',
+    text:'照片中可見臺北 101，只能對照近年地景。1960 年代的跑道長度、機棚與停機坪配置尚未核實。'
+  },
   village:{
     title:'三張犁的低矮眷村',
     label:'Taiwan.md〈四四南村〉，二手資料',
@@ -92,10 +98,11 @@ export const sources={
     text:'參考早期兩層樓的描述及航拍照片中的低矮輪廓。主體採兩層，兩翼的出現時間和外觀為示意。'
   }
 }
-export const years=[['aerial','hotel','bridge'],['surrender'],['surrender'],['surrender'],['chase'],['hotel'],['command','maag','housing'],['visit','bridge','photos','housing','town','streets','village','index1963','terrain']]
+export const years=[['aerial','hotel','bridge'],['surrender'],['surrender'],['surrender'],['chase'],['hotel'],['command','maag','housing'],['visit','bridge','photos','housing','town','streets','village','airport','index1963','terrain']]
 export function referenceFor(name){
   if(/宿舍|山仔后|長春街/.test(name))return 'housing'
   if(/大稻埕/.test(name))return 'streets'
+  if(name==='松山機場')return 'airport'
   if(/四四南村/.test(name))return 'village'
   if(/北投溫泉|西門町/.test(name))return 'town'
   if(/海軍販賣/.test(name))return 'photos'
