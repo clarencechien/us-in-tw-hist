@@ -1,3 +1,4 @@
+import {steeringRig} from './steering.js'
 import grip from './assets/grip.webp?url&inline'
 import {batchJeep} from './coachwork.js'
 import profile from './assets/chauffeur.webp?url&inline'
@@ -60,24 +61,23 @@ export function patina(car,render){
   // Anchor it at the collar, keeping the physical arms and steering wheel.
   const print=new T.TextureLoader().load(profile,render)
   print.colorSpace=T.SRGBColorSpace
-  const face=new T.Mesh(new T.PlaneGeometry(.484,.484),new T.MeshBasicMaterial({map:print,alphaTest:.46}))
+  // Fit the shirt and collar around the seat-side shoulder. Keep the neck
+  // attached as the sleeve flexes in front of it.
+  const bust=new T.PlaneGeometry(.432,.464,22,20)
+  const points=bust.attributes.position
+  for(let i=0;i<points.count;i++){
+    const y=points.getY(i),x=points.getX(i)
+    const collar=1-T.MathUtils.smoothstep(y,-.205,-.105)
+    points.setZ(i,collar*(.072-.27*Math.abs(x))-.012*(x/.2)**2)
+  }
+  const face=new T.Mesh(bust,new T.MeshBasicMaterial({map:print,alphaTest:.46}))
   face.rotation.y=Math.PI/2
-  face.position.set(-.307,1.549,.399)
+  face.position.set(-.307,1.528,.401)
   face.visible=false
   car.add(face)
-  // The driver's fingers occlude both sides of the rim. Keep that entire
-  // close-up in one anchored cutout, viewed only from the passenger seat.
-  const hands=new T.TextureLoader().load(grip,render)
-  hands.colorSpace=T.SRGBColorSpace
-  const wheel=new T.Mesh(new T.PlaneGeometry(.413,.46),new T.MeshBasicMaterial({map:hands,alphaTest:.47}))
-  const hub=new T.Vector3(-.398,1.21,.098)
-  const eye=new T.Vector3(.37,1.57,.548)
-  wheel.position.copy(hub).lerp(eye,.12)
-  wheel.lookAt(eye)
-  wheel.translateY(-.008)
-  wheel.visible=false
-  car.add(wheel)
-  return {face,wheel}
+  const skin=new T.TextureLoader().load(grip,render)
+  skin.colorSpace=T.SRGBColorSpace
+  return {face,turn:steeringRig(car,skin,print)}
 }
 
 function instruments(car){

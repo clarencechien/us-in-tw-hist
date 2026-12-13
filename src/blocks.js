@@ -112,7 +112,14 @@ export function planCity(phase,emit){
           if(road)intensity=Math.max(intensity,(1-road.gap/195)*(.26+.23*growth))
           else if(intensity<=0&&x>-2280&&z>1510&&z<5710&&x<4810)intensity=.075+.15*growth
         }
-        if(!intensity||r()>Math.min(1,intensity*1.75))continue
+        // Keep the historic commercial centres compact. Away from them,
+        // leave contiguous field parcels between settlements, rather than
+        // turning every route into a continuous ribbon of development.
+        const core=x<740&&x>-2650&&z>1350&&z<5250
+        const fringe=x>1450||z<600||z>6100
+        const clusters=.5+.5*Math.sin(x/138+Math.sin(z/235))*Math.cos(z/166)
+        const coverage=core||terrace?1:fringe?.43+.53*clusters:.68+.3*clusters
+        if(!intensity||r()>Math.min(1,intensity*1.65)*coverage)continue
         const town=intensity>.61
         const dense=intensity>.83
         const industry=!dense&&!terrace&&z>1300&&z<3950&&x>1580&&r()<.17
@@ -158,8 +165,7 @@ export function planCity(phase,emit){
           const shift=face*((pitch-d)*.36-.5)
           const xx=px+shift*sin,zz=pz+shift*cos
           if(protectedLot(xx,zz)||riverside(xx,zz))continue
-          const core=x<1600&&z>1250&&z<5200
-          const floors=industry?2:terrace?1:dense&&core?2+Math.floor(r()*(1.27+growth*1.5)):r()<intensity*.79?2:1
+          const floors=industry?2:terrace?1:dense&&core?1+Math.floor(.64+r()*(1.1+growth*.5)):r()<intensity*.79?2:1
           const flat=!garden&&!industry&&r()<.13+growth*.34+style*.14
           const type=terrace?'bungalow':industry?'shed':flat?'concrete':
             r()*.65+style*.35<.53?'tile':'slate'

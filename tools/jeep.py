@@ -102,9 +102,9 @@ for x in [-.4,.4]:
 rod((-.398,.195,1.028),(-.398,-.098,1.21),.03,black)
 group='rim'
 rod((-.398,-.098,1.21),(-.398,-.119,1.223),.039,metal)
-ring((-.398,-.098,1.21),.193,.015,black,(1.018,0,0))
+ring((-.398,-.098,1.21),.193,.012,black,(1.018,0,0))
 for a in (0,2*pi/3,4*pi/3):
-    rod((-.398,-.098,1.21),(-.398+.19*cos(a),-.098+.1*sin(a),1.21+.16*sin(a)),.009,black)
+    rod((-.398,-.098,1.21),(-.398+.19*cos(a),-.098+.1*sin(a),1.21+.162*sin(a)),.007,black)
 group='body'
 # Instrument bezels and control knobs. Faces share a single dial texture.
 for i in range(4):
@@ -168,8 +168,8 @@ skin='bb8762'
 x0=-.395
 hair='332b24'
 shirt='52563b'
-roundpart((x0,-.414,1.105),(.234,.164,.331),shirt)
-roundpart((x0,-.408,1.3),(.244,.151,.105),shirt)
+roundpart((x0,-.414,1.105),(.213,.147,.309),shirt)
+roundpart((x0,-.408,1.3),(.218,.143,.088),shirt)
 group='head'
 rod((x0,-.421,1.33),(x0,-.398,1.536),.076,skin,24)
 roundpart((x0,-.433,1.403),(.127,.096,.048),drab)
@@ -199,31 +199,7 @@ for s in (-1,1):
     rod(pt(.103,-.28,1.607),pt(.114,-.444,1.601),.004,black,8)
     rod(pt(.006,-.269,1.604),pt(.048,-.269,1.611),.003,metal,8)
     group='driver'
-    rod(pt(.087,-.4,1.39),pt(.202,-.41,1.366),.022,olive)
-    a=pt(.193,-.409,1.292)
-    b=pt(.249,-.23,1.078)
-    cuff=pt(.235,-.278,1.14)
-    c=pt(.169,-.069,1.264)
-    roundpart(a,(.084,.083,.089),shirt)
-    rod(a,cuff,.077,shirt)
-    rod(cuff,pt(.24,-.264,1.12),.081,drab)
-    group='hands'
-    rod(cuff,b,.058,skin)
-    roundpart(b,(.058,.06,.059),skin)
-    rod(b,c,.047,skin)
-    roundpart(c,(.046,.052,.04),skin)
-    for j in range(4):
-        joint=pt(.172-j*.008,-.08,1.24+j*.015)
-        roundpart(joint,(.042,.047,.012),'ba845f')
-        roundpart(pt(.193-j*.008,-.093,1.243+j*.015),(.022,.033,.011),'bb8762')
-    # A thin watch cuff and a light-catching watch case on the left wrist.
-    if s<0:
-        rod(pt(.197,-.126,1.197),pt(.187,-.106,1.221),.051,'493829')
-        roundpart(pt(.218,-.102,1.233),(.024,.019,.018),metal)
-    for i in range(4):
-        roundpart(pt(.166-i*.008,-.036,1.239+i*.015),(.029,.018,.01),'ba845f')
-    roundpart(pt(.143,-.079,1.257),(.02,.035,.024),skin)
-    group='driver'
+    # Shoulders, elbows and hands are articulated in steering.js.
     rod(pt(.113,-.388,.864),pt(.133,.04,.915),.099,drab)
 
 # The right passenger is visible from outside. His hands rest on a map.
@@ -246,7 +222,7 @@ for s in (-1,1):
 block((x0,-.022,.97),(.373,.264,.006),ivory,0,(.13,0,0))
 
 # Individually parented wheels with raised treads
-centers={}
+centers={'rim':(-.398,-.098,1.21)}
 for i,(x,y,z) in enumerate([(-.794,-1.103,.39),(.794,-1.103,.39),(-.794,1.068,.39),(.794,1.068,.39),(.18,-1.81,1.012)]):
     group='wheel'+str(i) if i<4 else 'body'
     centers[group]=(x,y,z) if i<4 else (0,0,0)
@@ -268,7 +244,7 @@ for i,(x,y,z) in enumerate([(-.794,-1.103,.39),(.794,-1.103,.39),(-.794,1.068,.3
         a=j*pi/3
         rod(pos(-.106,.13*sin(a),.13*cos(a)),pos(.106,.13*sin(a),.13*cos(a)),.019,black,6)
 # Merge pieces by moving part, retaining separate pivots.
-for key in ['body','rim','hands','driver','officer','head','wheel0','wheel1','wheel2','wheel3']:
+for key in ['body','rim','driver','officer','head','wheel0','wheel1','wheel2','wheel3']:
     bpy.ops.object.select_all(action='DESELECT')
     for ob in bpy.context.scene.objects:
         if ob.get('part')==key:

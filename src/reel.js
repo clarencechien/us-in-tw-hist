@@ -1,3 +1,4 @@
+import {captions,airChapters} from './flight.js'
 import {chapters,duration,liftTime,tripFrame} from './trip.js'
 import {MathUtils} from 'three'
 
@@ -8,30 +9,46 @@ export function roadMovie({icon,canvas,enter,exit,render,quality}){
   let yaw=0,pitch=0,drag=null,position=tripFrame(0)
   const play=$('#roll'),seek=$('#seek'),title=$('#chapter')
   seek.max=duration
-  const keys=chapters.map(([at,name],i)=>{
-    const button=document.createElement('button')
-    button.textContent=name
-    button.onclick=()=>jump(at)
-    $('#chapters').append(button)
-    return button
-  })
+  let menu,keys=[]
+  function navigation(){
+    const flying=second>=liftTime
+    const list=flying?airChapters:chapters
+    if(menu!==list){
+      menu=list
+      keys=list.map(([at,name,focus=at])=>{
+        const button=document.createElement('button')
+        button.textContent=name
+        button.onclick=()=>jump(focus)
+        return button
+      })
+      $('#chapters').replaceChildren(...keys)
+    }
+    const selected=list.findLastIndex(([at])=>second>=at)
+    keys.forEach((button,i)=>{
+      const next=String(i===selected)
+      if(button.getAttribute('aria-current')!==next)button.setAttribute('aria-current',next)
+    })
+    const name=flying?captions.findLast(([at])=>second>=at)[1]:chapters[position.chapter][1]
+    if(title.textContent!==name)title.textContent=name
+  }
   function sync(){
     const finished=second>=duration
     const word=running?'暫停':finished?'重播':second?'繼續':'播放行程'
     play.innerHTML=icon(running?'pause':'play')+word
     play.setAttribute('aria-pressed',String(running))
     $('#filmSeat').textContent=seat?'跟車視角':'軍官座'
-    $('#filmSeat').disabled=second>=liftTime
+    $('#filmSeat').hidden=second>=liftTime
     $('#movie').classList.toggle('playing',running)
     document.body.classList.toggle('airborne',active&&second>=liftTime)
-    keys.forEach((button,i)=>button.setAttribute('aria-current',i===position.chapter))
-    title.textContent=chapters[position.chapter][1]
-    $('#leg').textContent=second>=liftTime?'空中俯瞰':seat?'軍官右座 · 自動駕駛':'跟車 · 自動駕駛'
+    if(active)$('#drive').lastChild.textContent=second>=liftTime?'此地開車':'接手駕駛'
+    navigation()
+    $('#leg').textContent=second>=liftTime?'環城航拍 · 模擬影像':seat?'軍官右座 · 自動駕駛':'跟車 · 自動駕駛'
   }
   function paint(){
     const prev=position.chapter
     position=tripFrame(second)
     if(position.chapter!==prev)sync()
+    else if(second>=liftTime)navigation()
     seek.value=second
     seek.style.setProperty('--pos',second/duration*100+'%')
     const time=stamp(second)+' / '+stamp(duration)

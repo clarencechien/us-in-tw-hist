@@ -27,7 +27,7 @@
   <div id="viewport"></div><div id="grain"></div>
   <div id="markers"></div>
   <div class="views toolbar">
-    <button id="roadMovie" data-icon="film" aria-pressed="false" title="從大稻埕開往圓山">行車巡遊</button>
+    <button id="roadMovie" data-icon="film" aria-pressed="false" title="從大稻埕開往圓山，再升空繞行臺北">行車巡遊</button>
     <button id="perspective" data-icon="cube" aria-pressed="true">航拍視角</button>
     <button id="top" data-icon="map" aria-pressed="false">垂直俯瞰</button>
     <button id="drive" data-icon="car" aria-pressed="false">駕車漫遊</button>
@@ -35,11 +35,11 @@
   <label id="skyChoice"><span>天色</span><select id="weather" aria-label="天色">
     <option value="0">午後晴天</option><option value="1">晨霧</option><option value="2">陰天</option><option value="3">黃昏</option>
   </select></label>
-  <section id="movie" aria-label="大稻埕至圓山行車導覽" hidden>
+  <section id="movie" aria-label="大稻埕至圓山行車與環城航拍" hidden>
     <div class="filmInfo">
       <div><span>臺北　1960 年代</span><i></i><span id="leg"></span></div>
       <h2 id="chapter"></h2>
-      <p>駕駛兵開車，您坐右前座。拖曳環視，抵達中山橋後升空。</p>
+      <p>駕駛兵開車，您坐右前座。拖曳環視，抵達中山橋後升空繞行臺北。</p>
     </div>
     <div class="reelBar">
       <button id="roll"></button>
@@ -159,7 +159,8 @@
   <dialog id="sources">
     <div class="panelhead"><h2>史料與重建說明</h2><button data-icon="close" aria-label="關閉"></button></div>
     <h3>從中山北路向北望</h3>
-    <p>本圖以一張標有「台北，台灣 1960 年代」的斜航拍照片為依據，依道路、橋梁、河彎與建物相對位置手工建模。照片的確切年份與拍攝者待考。圓山外的全市地形依 SRTM 雷達高程示意。全市依年代與聚落位置推估街廓密度，街屋、商店與招牌未逐戶考證。行車巡遊以軍官右前座的視角想像行程。店面、車身、路面、駕駛兵側臉與握方向盤的雙手、行人、樹木與雲層使用 AI 生成的素材。天色、路線與升空鏡頭都屬於現代模擬。吉普車可行駛 37 條主線，街廓內的小巷供觀景。上方的「歷史片」開關可切換為全彩。</p>
+    <p>本圖以一張標有「台北，台灣 1960 年代」的斜航拍照片為依據，依道路、橋梁、河彎與建物相對位置手工建模。照片的確切年份與拍攝者待考。圓山外的全市地形依 SRTM 雷達高程示意。舊城街屋、外圍聚落與田地依年代和區位推估。1963、1965 年航照僅查到索引，棟數、密度與店招未逐戶核對。</p>
+    <p>軍官右座行程與環城航拍均為想像的路線。航拍壓縮了飛行時間，模擬當年底片的色調。雙臂、方向盤和行人由程式帶動。店面、車身、路面、駕駛兵的臉部與手部材質、樹木與雲層使用 AI 生成素材。吉普車可行駛 37 條主線，街廓內的小巷供觀景。上方的「歷史片」開關可切換為全彩。</p>
     <h3>怎麼讀時間軸</h3>
     <p>1945 年日本宣布投降、簽署降書、在臺北舉行受降典禮，是三件相繼發生的事。在臺受降由中華民國代表執行。美軍顧問團於 1951 年來臺，協防司令部於 1955 年成立。</p>
     <p>時間軸以事件為界。戰前景觀、神宮拆建和營區出現先後為推估。單位成立年份並不代表各棟建築落成或遷入的日期。模型沿用同一河道，未逐年還原地形、戰損及每棟建築。1960 年代場景採用中山橋拓寬前的形制。</p>

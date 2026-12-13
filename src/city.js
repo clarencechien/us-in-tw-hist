@@ -1,3 +1,4 @@
+import {sidewalkCrowd} from './walk.js'
 import {distantSaloon} from './coachwork.js'
 import {saloonGeometry,saloonMaterial,contactShade} from './saloon.js'
 import upper from './assets/upper.webp?url&inline'
@@ -26,13 +27,24 @@ function landscape(){
     c.fillRect(x,z,width-2,70)
     x+=width
   }
-  for(let i=0;i<45000;i++){
-    const x=r()*28000-12000,z=r()*27600-14200
-    if(height(x,z)>14){
-      c.fillStyle=r()<.46?'#516e43':'#627447'
-      c.beginPath();c.arc(x,z,42+r()*150,0,7);c.fill()
-    }
+  // Paint the forest edge from elevation. A small, softly resampled
+  // texture avoids giant overlapping circles visible in oblique views.
+  const forest=document.createElement('canvas')
+  forest.width=forest.height=1024
+  const g=forest.getContext('2d'),mask=g.createImageData(1024,1024),pixel=mask.data
+  for(let j=0;j<1024;j++)for(let i=0;i<1024;i++){
+    const x=(i-511.5)*32,z=(j-511.5)*32
+    const h=height(x,z)
+    if(h<1)continue
+    const shade=(r()-.5)*37+6*Math.sin(x/85+Math.cos(z/125))+5*Math.cos(z/87)
+    const k=(j*1024+i)*4
+    pixel[k]=78+shade
+    pixel[k+1]=103+shade
+    pixel[k+2]=61+.75*shade
+    pixel[k+3]=255*T.MathUtils.smoothstep(h+r()*7,2,16)
   }
+  g.putImageData(mask,0,0)
+  c.drawImage(forest,-16384,-16384,size,size)
   function stroke(path,width,tone){
     c.beginPath()
     for(const [x,z] of path)c.lineTo(x,z)
@@ -61,6 +73,10 @@ function landscape(){
       x+=w
     }
   }
+  // Pack a second, irregular canopy texture into the unused green channel.
+  const detailPixels=f.getImageData(0,0,1024,1024)
+  for(let i=1;i<detailPixels.data.length;i+=4)detailPixels.data[i]=r()*145+110
+  f.putImageData(detailPixels,0,0)
   const aoMap=new T.CanvasTexture(plots)
   aoMap.wrapS=aoMap.wrapT=T.RepeatWrapping
   aoMap.channel=1
@@ -70,7 +86,9 @@ function landscape(){
       '#include <begin_vertex>','#include <begin_vertex>\nflatland=1.0-smoothstep(0.0,8.0,position.y);')
     shader.fragmentShader='varying float flatland;\n'+shader.fragmentShader.replace(
       '#include <aomap_fragment>',
-      `float fieldTone = mix(1.0, texture2D(aoMap, vAoMapUv).r, flatland * aoMapIntensity * smoothstep(0.0,0.08,diffuseColor.g-diffuseColor.b));
+      `vec2 detail = texture2D(aoMap, vAoMapUv, -1.0).rg;
+       float fieldTone = mix(1.0, detail.r, flatland * aoMapIntensity * smoothstep(0.0,0.08,diffuseColor.g-diffuseColor.b));
+       fieldTone *= mix(0.52+detail.g*0.63, 1.0, flatland);
        reflectedLight.indirectDiffuse *= fieldTone;
        reflectedLight.directDiffuse *= fieldTone;`)
   }
@@ -279,12 +297,7 @@ export function neighbourhoods(phase,refresh){
       }
     }
   }
-  const bustle=random(695)
-  function pedestrian(x,y,z,angle){
-    const person=Math.floor(bustle()*6)
-    const h=[1.73,1.6,1.73,1.56,1.71,1.62][person]
-    add('card'+(person+2),x,y+h*.5,z,h,h,1,'#e8dfcb',angle,0,true)
-  }
+  const frontage=random(695)
   function shop(x,z,y,angle,n,old){
     const brick=old&&n%3!==0
     const pier=brick?'#a9593c':'#d5c7a7'
@@ -336,11 +349,6 @@ export function neighbourhoods(phase,refresh){
     block(0,.134,7.94,w,.099,.24,'#918774',true)
     for(const d of [-4.77,4.77])block(d,1.85,7.31,.45,3.65,.46,pier,true)
     if(phase>=1){
-      if(bustle()<.43){
-        const step=bustle()*4-2
-        pedestrian(...at(step,.105,8.18),angle+.81)
-        if(bustle()<.23)pedestrian(...at(step+1.19,.105,8.39),angle-.81)
-      }
       const trade=n%names.length
       const bay=[1,2,0,1,3,1,2,1,1,2,2,1][trade]
       for(const s of [-1,1]){
@@ -424,7 +432,16 @@ export function neighbourhoods(phase,refresh){
         if(homes&&phase>=4)dorm(b.x,b.z,b.y,angle)
         else if(shops){
           // Break long terraces at lanes and leave courtyards behind the shopfront.
-          if((Math.floor(d/step)+side*3)%9===0){
+          const oldCentre=p.x<750&&p.z>1460&&p.z<5300&&p.x>-2550
+          const village=kind==='north'||p.x>1600||p.z>5650
+          const patch=.5+.5*Math.cos(d/77+side*1.1)
+          const open=oldCentre?.09:village?.38+patch*.54:.17+patch*.54
+          if(frontage()<open){
+            // Fields and courtyard houses replace continuous commercial
+            // frontages outside the established shopping districts.
+            if(!oldCentre&&frontage()<.48)cottage(b.x,b.z,b.y,angle,.78)
+            else if(frontage()<.6)tree(b.x,b.y,b.z,8+r()*5,angle)
+          }else if((Math.floor(d/step)+side*3)%9===0){
             const lane=site(b.x,b.z,b.y,angle)
             lane.block(0,.069,-11,6,.075,36,'#a09884')
             tree(...lane.at(-4,0,-6),11+r()*5,angle)
@@ -470,9 +487,6 @@ export function neighbourhoods(phase,refresh){
     }
   }
 
-  if(phase===5)for(const s of [-1,1])for(let z=81;z<420;z+=22+bustle()*26){
-    if(Math.abs(z-256)>11&&Math.abs(z-372)>13)pedestrian(s*(17+bustle()),.14,z,.19*s)
-  }
   // A second row of garden plots on the plateau, behind the street fronts.
   if(phase>=4)for(const z of [-7051,-6922])for(const x of [1860,1891,1922,1953,1984,2015,2046,2156,2187,2218,2249,2280,2311,2342,2373]){
     if(locate(x,z,32))continue
@@ -649,5 +663,8 @@ export function neighbourhoods(phase,refresh){
   for(const s of [-1,1])for(let z=70;z<438;z+=19)
     if(Math.abs(z-256)>11&&Math.abs(z-372)>13)tree(23*s,0,z,12+r()*4,.36)
   finish()
+  const crowd=sidewalkCrowd(root)
+  crowd.populate(phase)
+  root.userData.walk=crowd.update
   return root
 }

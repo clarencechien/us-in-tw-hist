@@ -1,3 +1,5 @@
+import {flightPose,orbit} from './flight.js'
+import {columnAngle} from './steering.js'
 import {passingCars} from './saloon.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -35,17 +37,19 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   const held=new Set(),canvas=controls.domElement
   const wheels=[]
   const passing=passingCars(scene,render)
-  let portrait
-  function occupants(visible,inside){
+  let portrait,steerAngle=0,streetTime=0
+  function occupants(visible,inside,angle){
     if(!car)return
     car.getObjectByName('driver').visible=visible
     car.getObjectByName('officer').visible=!inside&&visible
-    const {face,wheel}=portrait
+    const {face,turn}=portrait
     face.visible=inside&&visible&&face.material.map.image!=null
-    wheel.visible=inside&&visible&&wheel.material.map.image!=null
+    turn(angle,visible)
     car.getObjectByName('head').visible=visible&&!face.visible
-    car.getObjectByName('rim').visible=!wheel.visible
-    car.getObjectByName('hands').visible=visible&&!wheel.visible
+    for(const wheel of wheels.slice(2)){
+      wheel.rotation.order='YXZ'
+      wheel.rotation.y=angle*.28
+    }
   }
   const vehicle=new T.Group()
   vehicle.visible=false
@@ -178,6 +182,8 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   function takeWheel(state){
     brake()
     index=state.index
+    streetTime=state.time
+    steerAngle=state.steering
     distance=state.distance
     manual={...state}
     cockpit=state.seat
@@ -195,7 +201,21 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     vehicle.position.set(x,y,z)
     vehicle.rotation.set(slope,heading,0,'YXZ')
     passing(state.time)
-    occupants(true,seat&&lift<.005)
+    if(state.time>=orbit){
+      const {eye,target,roll,fov}=flightPose(state.time,w<760)
+      camera.position.copy(eye)
+      camera.near=2
+      camera.far=12500
+      camera.fov=fov
+      camera.clearViewOffset()
+      camera.lookAt(target)
+      if(!reduced)camera.rotateZ(roll)
+      controls.target.copy(target)
+      const look=camera.getWorldDirection(v())
+      $('#compass svg').style.transform='rotate('+Math.atan2(-look.x,-look.z)+'rad)'
+      return
+    }
+    occupants(true,seat&&lift<.005,state.steering)
     for(const wheel of wheels)wheel.rotation.x=-d/.39
     const motion=reduced?0:Math.min(1,state.speed/8)
     const swing=(Math.sin(d*.056)*.022+Math.sin(d*.017)*.046)*motion
@@ -203,9 +223,11 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     // Front right officer's seat. A short glance towards the driver settles
     // on the road. The wheel and the chauffeur stay on the left.
     const glance=seat&&!reduced&&!state.yaw?.49*(1-T.MathUtils.smoothstep(state.time,0,4)):0
-    const gaze=heading+state.yaw+swing+glance+(seat?.055:0)
+    const turnView=seat&&!reduced&&!state.yaw?
+      T.MathUtils.smoothstep(state.time,145,148)*(1-T.MathUtils.smoothstep(state.time,152,155)):0
+    const gaze=heading+state.yaw+swing+glance+turnView*(w<760?.85:.55)+(seat?.055:0)
     const direction=v(-Math.sin(gaze),0,-Math.cos(gaze))
-    const angle=state.pitch+slope+(seat?-.073:-.16)
+    const angle=state.pitch+slope+(seat?-.073:-.16)-turnView*.093
     const eye=seat?v(.37,1.57+bob,.548):v(0,2.55+bob,w<760?7.9:6.7)
     camera.position.copy(eye.applyQuaternion(vehicle.quaternion)).add(vehicle.position)
     const target=camera.position.clone().addScaledVector(direction,36)
@@ -241,7 +263,7 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     vehicle.rotation.set(slope,heading,0,'YXZ')
     const seat=cockpit||phase<2
     vehicle.visible=phase>=2
-    occupants(passenger||!seat,seat)
+    occupants(passenger||!seat,seat,steerAngle)
     const w=canvas.clientWidth,h=canvas.clientHeight
     const bottom=$('#timeline').offsetHeight?h-$('#timeline').offsetTop+(w<761?100:76):w<761?124:82
     const cut=Math.min(.48,bottom/h+(w<761?0:.02))
@@ -312,7 +334,11 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     const target=automatic?(index<3?10:routes[index].kind==='homes'?8:16):go?17:reverse?-6:0
     const accel=target===0?12:6
     speed+=clamp(target-speed,-accel*dt,accel*dt)
+    streetTime+=dt
     const travel=dt*speed
+    const desired=automatic?columnAngle(pose(index,distance+routeSign*4).yaw-
+      pose(index,distance-routeSign*4).yaw,8):-steer*.7
+    steerAngle=T.MathUtils.damp(steerAngle,desired,8,dt)
     if(automatic){
       distance=clamp(distance+travel*routeSign,0,routes[index].length)
       if(distance===0&&routeSign<0)brake()
@@ -332,7 +358,7 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     }
     wheels.forEach(w=>w.rotation.x-=travel/.39)
     render()
-    if(automatic||speed||held.has('KeyW')||held.has('KeyS')||held.has('ArrowUp')||held.has('ArrowDown'))frame=requestAnimationFrame(step)
+    if(automatic||speed||held.size||Math.abs(steerAngle)>.003)frame=requestAnimationFrame(step)
     else{last=0;quality(null)}
   }
   function start(){
@@ -424,5 +450,5 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   canvas.addEventListener('lostpointercapture',()=>{drag=null})
   function forward(){yaw=pitch=0;viewTarget=null;render()}
   $('#ahead').onclick=forward
-  return {get active(){return active},ready,takeWheel,press,shoot,wrap,enter,leave,setPhase,jump,orient,brake,forward,carState,startAt}
+  return {get active(){return active},get time(){return streetTime},ready,takeWheel,press,shoot,wrap,enter,leave,setPhase,jump,orient,brake,forward,carState,startAt}
 }

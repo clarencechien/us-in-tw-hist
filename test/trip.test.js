@@ -1,3 +1,4 @@
+import {orbit} from '../src/flight.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {tripFrame,chapters,liftTime,duration} from '../src/trip.js'
@@ -30,6 +31,6 @@ test('chapters seek deterministically, the jeep stops and the final shot rises',
     const p=tripFrame(t)
     assert.equal(p.speed,0)
     assert.equal(p.d,end.d)
-    assert.equal(p.lift,(t-liftTime)/(duration-liftTime))
+    assert.equal(p.lift,Math.min(1,(t-liftTime)/(orbit-liftTime)))
   }
 })

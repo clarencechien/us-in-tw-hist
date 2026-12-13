@@ -11,7 +11,7 @@ test('one painted mesh per rigid assembly preserves wheel pivots and geometry',a
     name:part.name,position:part.position.clone(),indices:part.children.reduce((n,m)=>n+m.geometry.index.count,0)
   }))
   batchJeep(scene,null)
-  assert.equal(scene.children.length,10)
+  assert.equal(scene.children.length,9)
   for(const {name,position,indices} of original){
     const part=scene.getObjectByName(name)
     assert.ok(part.position.equals(position))

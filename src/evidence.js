@@ -1,6 +1,24 @@
 // References support a specific date or shape. They do not verify the whole model.
 const frus='https://history.state.gov/historicaldocuments/'
 export const sources={
+  streets:{
+    title:'戰後大稻埕的店街',
+    label:'Taiwan.md〈大稻埕〉，二手資料',
+    url:'https://github.com/frank890417/taiwan-md/blob/f8bdccb3df5dfd9e47ab6db453aa7bcdc09dfe8a/knowledge/Geography/大稻埕.md',
+    text:'地方史整理提到戰後的批發業與 1962 年迪化街的藥行。模型在舊街保留相連店面，這份資料無法確認各店的位置、層數或招牌。'
+  },
+  village:{
+    title:'三張犁的低矮眷村',
+    label:'Taiwan.md〈四四南村〉，二手資料',
+    url:'https://github.com/frank890417/taiwan-md/blob/f8bdccb3df5dfd9e47ab6db453aa7bcdc09dfe8a/knowledge/Geography/四四南村.md',
+    text:'資料記述四四南村的低矮房舍與 1962 年的合作社。模型將聚落本身和外圍分開處理，村外空地與田地的範圍仍是推估。'
+  },
+  index1963:{
+    title:'1963 與 1965 年的臺北航照索引',
+    label:'瑠公圳地圖的歷史圖層清單',
+    url:'https://github.com/cypresswoo/liugong_canal_map/blob/HEAD/data/layers.js',
+    text:'索引列出中研院與臺北市的歷年航照圖層。本次未能讀取原始航照，不能據此確認各區的建蔽率或房屋數量。'
+  },
   photos:{
     title:'美軍鏡頭裡的街景與海軍販賣部',
     label:'書院街五丁目的美術史筆記〈駐臺美軍鏡頭下1950-60年代的臺灣〉',
@@ -74,10 +92,12 @@ export const sources={
     text:'參考早期兩層樓的描述及航拍照片中的低矮輪廓。主體採兩層，兩翼的出現時間和外觀為示意。'
   }
 }
-export const years=[['aerial','hotel','bridge'],['surrender'],['surrender'],['surrender'],['chase'],['hotel'],['command','maag','housing'],['visit','bridge','photos','housing','town','terrain']]
+export const years=[['aerial','hotel','bridge'],['surrender'],['surrender'],['surrender'],['chase'],['hotel'],['command','maag','housing'],['visit','bridge','photos','housing','town','streets','village','index1963','terrain']]
 export function referenceFor(name){
   if(/宿舍|山仔后|長春街/.test(name))return 'housing'
-  if(/北投溫泉|四四南村|大稻埕|西門町/.test(name))return 'town'
+  if(/大稻埕/.test(name))return 'streets'
+  if(/四四南村/.test(name))return 'village'
+  if(/北投溫泉|西門町/.test(name))return 'town'
   if(/海軍販賣/.test(name))return 'photos'
   if(/公會堂|中山堂/.test(name))return 'surrender'
   if(/陽明山公園|草山公園/.test(name))return 'terrain'

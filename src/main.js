@@ -93,7 +93,7 @@ function drawWorld(){
   }
   const limit=road?(roadScale<.8?390:630):Math.max(draft?1750:3000,height*2.6)
   const nearFog=roadScale<.8?.0042:.0028
-  const farFog=Math.min(.00056,1.45/Math.max(height,1))
+  const farFog=Math.min(.00056,(movie.active?.31:1.45)/Math.max(height,1))
   const density=movie.active?T.MathUtils.lerp(nearFog,farFog,T.MathUtils.smoothstep(ascent,.035,.31)):road?nearFog:farFog
   sky.update(camera,movie.active?movie.state.time:0,density,model)
   // Keep the central terrain tile visible across district boundaries.
@@ -123,6 +123,7 @@ function drawWorld(){
     const s=mesh.geometry.boundingSphere
     mesh.visible=s.center.distanceTo(camera.position)<s.radius+limit
   }
+  city.userData.walk(camera,movie.active?movie.state.time:ride.time,road)
   renderer.render(scene,camera)
 }
 // On slow devices cut rendering cost during the flight only. Pausing returns
@@ -223,7 +224,7 @@ movie=roadMovie({
 $('#filmHistory').onclick=()=>{movie.close();move(...home(),false);player.history()}
 bindAtlas({
   player,
-  getPhase:()=>phase,getCar:()=>ride.active?ride.carState():movie.active?movie.state:null,
+  getPhase:()=>phase,getCar:()=>ride.active?ride.carState():movie.active?(movie.state.lift===1?{x:controls.target.x,z:controls.target.z,heading:camera.rotation.y}:movie.state):null,
   pause(){pause();ride.brake();closePanels();cancelAnimationFrame(flight)},
   fly(x,z){
     movie.close()
@@ -315,10 +316,12 @@ $('#minus').onclick=()=>zoom(1.45)
 $('#drive').onclick=()=>{
   if(movie.active){
     const state=movie.state
+    const {x,z}=controls.target
     movie.close()
     player.history()
     ride.enter(phase)
-    ride.takeWheel(state)
+    if(state.lift===1)ride.startAt(x,z)
+    else ride.takeWheel(state)
     return
   }
   if(ride.active)aerial(false)
@@ -335,7 +338,7 @@ $('#drive').onclick=()=>{
 }
 function aerial(vertical){
   const animate=!ride.active&&!movie.active
-  const {x,z}=movie.active?movie.state:ride.active?ride.carState():controls.target
+  const {x,z}=movie.active&&movie.state.lift<1?movie.state:ride.active?ride.carState():controls.target
   if(movie.active||ride.active)player.showCity({x,z})
   movie.close()
   ride.leave()
@@ -396,11 +399,13 @@ function drawLabels(){
     taken.push({l:rect.left,t:rect.top-top,r:rect.right,b:rect.bottom-top})
   }
   const featuredPoint=selection||featured
+  const survey=movie.active&&movie.state.lift>=1&&controls.target.length()>640
   const order=featuredPoint?[...labels].sort((a,b)=>(b.point===featuredPoint)-(a.point===featuredPoint)):labels
   for(const {el,point,position,w,h} of order){
     const pos=position.clone().project(camera)
     const x=Math.round((pos.x+1)*width/2),y=Math.round((1-pos.y)*height/2)
     el.hidden=true
+    if(survey&&(!point.regional||position.distanceTo(controls.target)>1950))continue
     if(point.regional && position.distanceTo(camera.position)>Math.max(2600,controls.getDistance()*2))continue
     if(street && (point.far||point.water||point.road||position.distanceTo(camera.position)>235))continue
     if(Math.abs(pos.z)>1||x<8||x>width-8||y<8||y>maxY)continue
