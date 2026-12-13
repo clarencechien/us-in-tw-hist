@@ -27,7 +27,30 @@
   <div class="views toolbar">
     <button id="perspective" data-icon="cube" aria-pressed="true">航拍視角</button>
     <button id="top" data-icon="map" aria-pressed="false">垂直俯瞰</button>
+    <button id="drive" data-icon="car" aria-pressed="false">駕車漫遊</button>
   </div>
+  <section id="ride" hidden aria-label="沿街漫遊">
+    <div class="itinerary">
+      <select id="road" aria-label="選擇路線"></select>
+      <select id="stop" aria-label="前往沿途地點"></select>
+      <input id="distance" type="range" min="0" max="1000" value="0" aria-label="路線進度">
+    </div>
+    <button id="turn" hidden></button>
+    <div class="driveControls">
+      <div class="gauge"><b id="speed">0</b> km/h</div>
+      <button id="cruise" aria-pressed="false">自動巡遊</button>
+      <button id="seat">駕駛座</button>
+      <button id="ahead" data-icon="locate" aria-label="看向前方" title="看向前方"></button>
+      <div class="pedals">
+        <button data-hold="KeyA" aria-label="向左偏移">◀</button>
+        <button data-hold="KeyD" aria-label="向右偏移">▶</button>
+        <button data-hold="KeyS" aria-label="倒車">倒車</button>
+        <button data-hold="Space" aria-label="煞車">煞車</button>
+        <button data-hold="KeyW" aria-label="前進">前進</button>
+      </div>
+    </div>
+    <div id="driveTip"></div>
+  </section>
   <button id="compass" aria-label="回到正北" title="回到正北">
     <svg viewBox="-40 -40 80 80" fill="none">
       <circle r="37" fill="#fff9eaf0" stroke="#fff9ed"/>
@@ -81,7 +104,10 @@
       <a href="https://history.state.gov/historicaldocuments/frus1955-57v02" target="_blank" rel="noopener">美國國務院 · 1955–1957 年外交文件，中國卷</a>
       <a href="https://gissrv4.sinica.edu.tw/gis/taipei.aspx" target="_blank" rel="noopener">中央研究院 · 臺北市百年歷史地圖</a>
     </div>
-    <h3>操作方式</h3>
+    <h3>駕車漫遊</h3>
+    <p>選擇路線與地點，或按「自動巡遊」沿路行駛。W／S 控制前進與倒車，A／D 在路幅內左右偏移，空白鍵停車。拖曳可環視，按準星看回前方。接近路口時可按「轉入」切換道路。手機可長按下方控制鍵。時間軸會保留當下的路段位置。</p>
+    <p>吉普車為 Blender 製作的年代風格模型，1944、1945 年僅提供沿街視角。行車線、里程比例、店招、路樹和街景細節為推估，並無軍人行程或路線紀錄可供核實。</p>
+    <h3>航拍視角</h3>
     <p>拖曳旋轉，右鍵拖曳平移，滾輪縮放。觸控可用兩指縮放與平移。按左右方向鍵切換年代，Esc 關閉面板。</p>
     <!-- downloads -->
   </dialog>

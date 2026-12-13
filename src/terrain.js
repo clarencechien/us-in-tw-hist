@@ -29,7 +29,11 @@ export function ground(x,z) {
   const natural=Math.max(plateau,knoll,height)*smooth((shore(x,z)-8)/110)
   const level=smooth((140-Math.abs(x+18))/45)*smooth((87-Math.abs(z+352))/41)
   const approach=smooth((54-Math.abs(x-87))/37)*smooth((68-Math.abs(z+196))/38)
-  return (natural*(1-level)+42*level)*(1-approach)
+  const entrance=smooth((60-Math.abs(z+257))/39)*smooth((207-Math.abs(x+30))/66)
+  const park=smooth((35-Math.abs(z-50+x*.049))/20)*smooth((390-Math.abs(x))/56)
+  const avenue=smooth((65-Math.abs(x))/32)*smooth((z+66)/66)
+  const shops=smooth((43-Math.abs(z-256))/23)*smooth((441-Math.abs(x))/34)
+  return (natural*(1-level)+42*level)*(1-approach)*(1-entrance)*(1-park)*(1-avenue)*(1-shops)
 }
 export const bridgePath=[[0,55],[0,22],[7,2],[27,-33],[46,-83],[65,-132],[84,-181],[90,-202],[87,-218],[77,-235],[51,-251],[4,-261],[-119,-270],[-215,-279],[-298,-306],[-380,-385],[-460,-630],[-630,-1110]]
 export function surface() {
@@ -102,7 +106,7 @@ export function surface() {
   stroke(avenue,'#d6cfb8',43)
   stroke(avenue,'#89877a',34)
   stroke(avenue,'#797970',30)
-  for(const x of [-8,8])stroke([[x,1280],[x,32]],'#d9cfaa',.48,[6,6])
+  for(const x of [-8,8])stroke([[x,1280],[x,490]],'#d9cfaa',.48,[6,6])
   stroke(avenue,'#c6b994',3.5)
   stroke(avenue,'#878e53',2)
   road(bridgePath,16)
@@ -124,7 +128,7 @@ export function surface() {
 }
 
 export function terrain(map) {
-  const geometry=new T.PlaneGeometry(9000,9000,600,600).rotateX(-Math.PI/2)
+  const geometry=new T.PlaneGeometry(9000,9000,360,360).rotateX(-Math.PI/2)
   const {position,uv}=geometry.attributes
   const colors=[],c=new T.Color()
   for(let i=0;i<position.count;i++) {
@@ -132,7 +136,8 @@ export function terrain(map) {
     const scale=v=>v*(.42+.58*(v/4500)**2)
     const x=scale(position.getX(i)),z=scale(position.getZ(i)),y=ground(x,z)
     position.setXYZ(i,x,y,z)
-    uv.setXY(i,.5+x/2560,.5-z/2560)
+    if(Math.max(Math.abs(x),Math.abs(z))>1270)uv.setXY(i,.93,.92)
+    else uv.setXY(i,.5+x/2560,.5-z/2560)
     const m=smooth((y-1)/43)
     const lit=noise(x/27,z/27)*.31+noise(x/87,z/87)*.27
     c.setRGB(1-m*(.89-lit*.5),1-m*(.76-lit*.79),1-m*(.56-lit*.89))

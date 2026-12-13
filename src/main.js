@@ -1,3 +1,4 @@
+import {driveMode} from './drive.js'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { buildModel,freeModel } from './model.js'
@@ -6,6 +7,7 @@ import { timeline,ticks,visiblePlaces } from './history.js'
 
 const $=q=>document.querySelector(q)
 const icons={
+  car:'M3 16v-5l2-6h14l2 6v5H3ZM3 11h18M6 16v3H3v-3M18 16v3h3v-3M6 13.6h2M16 13.6h2',
   cube:'M12 2 2 7.5v10L12 23l10-5.5v-10L12 2ZM2 7.5l10 5.4 10-5.4M12 13v10M7 5l10 5.3',
   map:'M2 5 9 2l6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17',
   plus:'M4 12h16M12 4v16', minus:'M4 12h16', close:'M5 5l14 14M5 19 19 5',
@@ -33,7 +35,21 @@ renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate=false
 viewport.appendChild(renderer.domElement)
-scene.background=new T.Color('#f6ecce')
+scene.background=new T.Color('#d6e2dc')
+const sky=new T.Mesh(new T.SphereGeometry(5300,40,16),new T.ShaderMaterial({
+  side:T.BackSide,depthWrite:false,
+  vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec3 ray;
+    void main(){
+      vec3 dir=normalize(ray);
+      vec3 sky=mix(vec3(.91,.87,.71),vec3(.196,.48,.69),smoothstep(-.035,.64,dir.y));
+      float glare=max(dot(dir,normalize(vec3(-.64,.63,-.3))),0.);
+      sky+=vec3(.94,.73,.44)*(pow(glare,16.)*.26+pow(glare,600.));
+      gl_FragColor=vec4(sky,1.);
+      #include <colorspace_fragment>
+    }`
+}))
+scene.add(sky)
 scene.fog=new T.FogExp2('#d4dfdb',.00047)
 const sun=new T.DirectionalLight('#fff0d4',2.92)
 sun.position.set(-640,630,-300)
@@ -54,9 +70,11 @@ controls.rotateSpeed=.55
 controls.panSpeed=.65
 controls.zoomSpeed=.86
 let width,height,current=-1,phase=-1,model,labels=[],selection=null,interval,flight,scheduled
+const ride=driveMode({scene,camera,controls,render:requestDraw,stopTime:pause,close:closePanels,resetSize:resize})
 function resize(){
   width=viewport.clientWidth
   height=viewport.clientHeight
+  camera.near=ride.active?.076:2
   camera.aspect=width/height
   camera.fov=width<760?49:40
   camera.updateProjectionMatrix()
@@ -90,12 +108,20 @@ window.addEventListener('resize',resize)
 function requestDraw(){
   if(!scheduled)scheduled=requestAnimationFrame(()=>{
     scheduled=null
+    if(ride.active){
+      ride.orient()
+      sky.position.copy(camera.position)
+      renderer.render(scene,camera)
+      drawLabels()
+      return
+    }
     controls.target.y=0
     const before=controls.target.clone()
     controls.target.clamp(new T.Vector3(-920,0,-1800),new T.Vector3(920,0,785))
     camera.position.add(controls.target.clone().sub(before))
     camera.position.y=Math.max(ground(camera.position.x,camera.position.z)+20,camera.position.y)
     camera.lookAt(controls.target)
+    sky.position.copy(camera.position)
     renderer.render(scene,camera)
     $('#compass svg').style.transform='rotate('+controls.getAzimuthalAngle()+'rad)'
     const top=controls.getPolarAngle()<.16
@@ -110,9 +136,19 @@ function zoom(factor){
 }
 $('#plus').onclick=()=>zoom(.7)
 $('#minus').onclick=()=>zoom(1.45)
-$('#home').onclick=$('#perspective').onclick=()=>{closePanels();move(...home())}
-$('#top').onclick=()=>{closePanels();move(new T.Vector3(0,width<760?1350:1580,130),new T.Vector3(0,0,128))}
+$('#drive').onclick=()=>{
+  if(ride.active){ride.leave();closePanels();move(...home(),false)}
+  else{
+    cancelAnimationFrame(flight)
+    ride.enter(phase)
+    $('#top').setAttribute('aria-pressed',false)
+    $('#perspective').setAttribute('aria-pressed',false)
+  }
+}
+$('#home').onclick=$('#perspective').onclick=()=>{const animate=!ride.active;ride.leave();closePanels();move(...home(),animate)}
+$('#top').onclick=()=>{const animate=!ride.active;ride.leave();closePanels();move(new T.Vector3(0,width<760?1350:1580,130),new T.Vector3(0,0,128),animate)}
 $('#compass').onclick=()=>{
+  if(ride.active)return ride.forward()
   const d=camera.position.clone().sub(controls.target)
   move(controls.target.clone().add(new T.Vector3(0,d.y,Math.hypot(d.x,d.z))),controls.target.clone())
 }
@@ -149,15 +185,16 @@ function measureLabels(){
 }
 function drawLabels(){
   if($('#markers').hidden)return
-  const maxY=panel.offsetTop-23
+  const maxY=panel.offsetTop-(ride.active?84:23)
   const tools=$('.camera').getBoundingClientRect(),top=viewport.getBoundingClientRect().top
-  const taken=[{l:0,t:0,r:width<760?213:290,b:width<760?66:82},{l:width-125,t:0,r:width,b:104},
+  const taken=[{l:0,t:0,r:width<760?300:433,b:ride.active?156:width<760?66:82},{l:width-125,t:0,r:width,b:104},
     {l:tools.left,t:tools.top-top,r:width,b:tools.bottom-top}]
   const order=selection?[...labels].sort((a,b)=>(b.point===selection)-(a.point===selection)):labels
   for(const {el,point,position,w,h} of order){
     const pos=position.clone().project(camera)
     const x=Math.round((pos.x+1)*width/2),y=Math.round((1-pos.y)*height/2)
     el.hidden=true
+    if(ride.active && (point.far||point.water||point.road||position.distanceTo(camera.position)>235))continue
     if(Math.abs(pos.z)>1||x<8||x>width-8||y<8||y>maxY)continue
     const plain=point.water||point.road||point.far
     el.hidden=false
@@ -195,6 +232,7 @@ function closePanels(){
 }
 function select(point){
   pause()
+  if(ride.active)ride.brake()
   selection=point
   drawer.hidden=true
   detail.hidden=false
@@ -206,6 +244,7 @@ function select(point){
 }
 function focus(point){
   showNames(true)
+  if(ride.active)return ride.jump(point)
   const {x,z}=point
   const target=new T.Vector3(x,0,z+(point.height?12:50))
   move(new T.Vector3(x+68,point.height?211:156,z+306),target)
@@ -221,7 +260,7 @@ function filterList(){
     row.onclick=()=>{
       select(point)
       if(!point.far)focus(point)
-      else{showNames(true);move(...home())}
+      else{ride.leave();showNames(true);move(...home(),false)}
     }
     list.append(row)
   }
@@ -233,6 +272,7 @@ $('#index').onclick=()=>{
   closePanels()
   if(open){
     pause()
+    if(ride.active)ride.brake()
     drawer.hidden=false
     $('#drawer input').value=''
     filterList()
@@ -241,7 +281,7 @@ $('#index').onclick=()=>{
 }
 $('#focus').onclick=()=>{focus(selection);detail.hidden=true}
 document.querySelectorAll('aside .panelhead button').forEach(el=>el.onclick=closePanels)
-$('#about').onclick=()=>{pause();$('#sources').showModal()}
+$('#about').onclick=()=>{pause();ride.brake();$('#sources').showModal()}
 $('#sources button').onclick=()=>$('#sources').close()
 
 function pause(){
@@ -279,6 +319,7 @@ function setTime(i){
   if(phase!==stage){
     if(model){scene.remove(model);freeModel(model)}
     phase=stage
+    ride.setPhase(phase)
     model=buildModel(phase)
     scene.add(model)
     renderer.shadowMap.needsUpdate=true
@@ -301,7 +342,11 @@ $('#play').onclick=()=>{
 }
 document.addEventListener('keydown',e=>{
   if($('#sources').open)return
-  if(e.key==='Escape')closePanels()
+  if(e.key==='Escape'){
+    if(drawer.hidden && detail.hidden && ride.active)$('#drive').click()
+    else closePanels()
+  }
+  if(ride.active)return
   if(e.target.tagName==='INPUT')return
   if(e.key==='ArrowLeft')$('#prev').click()
   if(e.key==='ArrowRight')$('#next').click()

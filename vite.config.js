@@ -10,9 +10,9 @@ export default defineConfig({
       name: 'include-three-license',
       transformIndexHtml(html) {
         const license = readFileSync('node_modules/three/LICENSE', 'utf8')
-        return html.replace('</head>', '<!--\\n' + license + '-->\\n</head>')
+        return html.replace('</head>', '<!--\n' + license + '-->\n</head>')
       },
     },
   ],
-  build: { target: 'es2020', chunkSizeWarningLimit: 900 },
+  build: { target: 'es2020', chunkSizeWarningLimit: 2400 },
 })

@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node --test",
+    "pages": "npm test && npm run build && node -e \"require('node:fs').copyFileSync('dist/index.html','docs/index.html')\""
   },
   "dependencies": {
     "three": "^0.180.0"

@@ -1,3 +1,4 @@
+import {addStreet} from './street.js'
 import * as T from 'three'
 import { ground, random, river, shore, surface, terrain } from './terrain.js'
 
@@ -5,6 +6,7 @@ import { ground, random, river, shore, surface, terrain } from './terrain.js'
 function pieces(root) {
   const shapes={
     block:new T.BoxGeometry(),
+    wheel:new T.CylinderGeometry(.5,.5,1,14).rotateZ(Math.PI/2),
     crown:new T.IcosahedronGeometry(1,1),
     copse:new T.IcosahedronGeometry(1,0),
     trunk:new T.CylinderGeometry(.35,.6,1,6),
@@ -26,11 +28,13 @@ function pieces(root) {
     obj.scale.set(w,h,d)
     obj.rotation.set(rx,ry,rz,'YXZ')
     obj.updateMatrix()
-    const batch=batches[kind]??=[]
+    const cell=kind+'|'+Math.floor(x/325)+'|'+Math.floor(z/325)
+    const batch=batches[cell]??=[]
     batch.push([obj.matrix.clone(),color])
   }
   function finish(){
-    for(const [key,items] of Object.entries(batches)){
+    for(const [cell,items] of Object.entries(batches)){
+      const key=cell.split('|')[0]
       const geometry=shapes[key]
       const mesh=new T.InstancedMesh(geometry,new T.MeshLambertMaterial({vertexColors:key==='crown',flatShading:true}),items.length)
       items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color))})
@@ -48,11 +52,15 @@ export function buildModel(phase) {
   const pick=list=>list[Math.floor(rnd()*list.length)]
   const greens=['#637836','#6f853e','#839345','#4f753d','#50764b','#52703b','#9a9d4c','#709047','#3d623c']
   function tree(x,z,h=8,shrub=false){
+    if((Math.abs(x)<16 && z>22) || (Math.abs(z-256)<8 && Math.abs(x)<414) ||
+       (z<28 && z>-207 && Math.abs(x-(18-z*.37))<22) ||
+       (z<=-207 && z>-280 && x>-162 && x<122) ||
+       (x>=-330 && x<274 && Math.abs(z-50+x*.049)<10))return
     const base=ground(x,z)-.6,c=pick(greens),w=h*(.25+.19*rnd())
     if(!shrub)put('trunk',x,base+h*.28,z,h*.072,h*.63,h*.072,'#665642')
     if(shrub && base>5)put('copse',x,base+h*.45,z,w*1.62,h*.61,w*1.58,new T.Color(c).multiplyScalar(.62),6*rnd())
-    else put('crown',x,base+h*.68,z,w,h*.44,w*.97,c,6*rnd())
-    if(!shrub && h>6)put('crown',x+w*.59,base+h*.54,z+w*.18,w*.74,h*.31,w*.79,c,rnd()*6)
+    else put(shrub||Math.abs(x)>455||z>510?'copse':'crown',x,base+h*.68,z,w,h*.44,w*.97,c,6*rnd())
+    if(!shrub && h>6 && Math.abs(x)<455 && z<515)put('crown',x+w*.59,base+h*.54,z+w*.18,w*.74,h*.31,w*.79,c,rnd()*6)
   }
   for(let i=0;i<19300;i++){
     const x=(rnd()-.5)*3100,z=(rnd()-.5)*2200-410
@@ -103,6 +111,12 @@ export function buildModel(phase) {
       if(detail)box(x,eave+.35*half,z,alongX?w+1:.72,.75,alongX?.72:d+1,color)
     }
     if(!detail)return
+    // Doors, awnings and a recessed sill on the street side.
+    if(h>=4 && w>=10 && style!=='arch'){
+      box(x,base+1.54,z+d/2+.13,2.52,3.1,.36,'#594c3f')
+      box(x,base+3.43,z+d/2+.58,4,.18,1.63,'#797961')
+      box(x,base+.16,z+d/2+.76,3.48,.32,1.53,'#a59883')
+    }
     const floors=Math.max(1,Math.round(h/3.85))
     for(let f=0;f<floors;f++){
       const y=base+(f+.58)*h/floors
@@ -146,7 +160,7 @@ export function buildModel(phase) {
   loop(-204,-4,148,45);loop(-117,1,48,29)
   for(let i=0;i<355;i++)tree(-40-rnd()*390,-74+rnd()*121,5+rnd()*10)
   for(let i=0;i<10;i++)house(-78-i*26,32+Math.sin(i)*6,17,9,4)
-  if(phase>=2){
+  if(phase===5){
     const x=-157,y=17,z=-6
     for(let i=0;i<18;i++){
       const a=i*Math.PI/9
@@ -161,19 +175,13 @@ export function buildModel(phase) {
   function span(u,v,t,w,h,d,color,angle=0){
     box(ax+u*Math.cos(yaw)+t*Math.sin(yaw),v,az-u*Math.sin(yaw)+t*Math.cos(yaw),w,h,d,color,yaw,0,angle)
   }
-  span(0,6,-79,19,1.8,159,'#8e8a7f')
   for(const s of [-1,1]){
-    span(8.9*s,7.5,-79,.68,1.4,159,'#eeead7')
+
     for(let i=0;i<=3;i++)span(s*6,2.9,-26-i*35,4,7,5,'#d3cbb5')
     for(let i=0;i<3;i++)for(let j=-5;j<=5;j++){
       span(s*6,5-.136*j*j,-43.5-35*i+3.1*j,1.7,1.1,3.9,'#e2dcc5',j*.083)
     }
-    for(let i=0;i<=158;i+=13)span(8.9*s,8.4,-i,1,2.2,1,'#eae1c4')
   }
-  // Sloped approaches meet the two ends of the bridge deck.
-  box(15.2,3.5,-12,19,1.45,50,'#999486',-.52,0,.143)
-  box(86.2,3.5,-204,19,1.45,50,'#999486',-.08,0,-.143)
-
   // Hilltop complex, no contemporary 14-storey hotel.
   const hill=ground(-18,-352)
   box(-18,hill-17,-352,185,34,85,'#857e64')
@@ -185,6 +193,9 @@ export function buildModel(phase) {
     house(-18,-340,62,17,10,'gable','#a1553a',hill)
     for(const x of [-90,54])house(x,-347,22,59,9,'gable','#954c35',hill)
     for(let i=-7;i<=7;i++)box(-18+i*4,hill+4.8,-330,1.2,9.6,1.3,'#c64f2e')
+    for(let i=-13;i<=13;i++)box(-18+i*4.5,hill+5.85,-346,1.12,11.67,1.26,'#f6e9d0')
+    box(-18,hill+11,-329,69,.86,4,'#7e3d2a')
+    for(let k=0;k<4;k++)box(-18,hill+.29*k,-321-1.4*k,31,1,1.55,'#e2d6bc')
     put('ridge',-18,hill+17.6,-355,52,8,34,'#984127')
   }else if(phase===0){
     for(const z of [-367,-338]){
@@ -193,11 +204,17 @@ export function buildModel(phase) {
       box(-18,hill+17,z,26,3,5,'#495a53')
     }
     for(const x of [-29,-7])box(x,hill+8,-315,1.8,16,1.8,'#ad4628')
+    for(const s of [-1,1])for(let n=0;n<6;n++){
+      const x=-18+s*15,z=-313+n*9,y=ground(x,z)
+      box(x,y+1.66,z,.8,3.32,.8,'#928674')
+      box(x,y+3.29,z,1.52,1.38,1.52,'#d2c19e')
+      put('ridge',x,y+4.35,z,2.56,1,2.56,'#504940')
+    }
     for(const y of [12,16])box(-18,hill+y,-315,y*2.2,1.5,2,'#b04429')
   }
-  for(let i=0;i<175;i++){
+  for(let i=0;i<130;i++){
     const x=-133+rnd()*238
-    if(Math.abs(x+18)>13)tree(x,-314+rnd()*30,4+rnd()*9)
+    if(Math.abs(x+18)>17)tree(x,-305+rnd()*21,4+rnd()*7)
   }
 
   // Development south of the river. Later footprints are inferred from the oblique view.
@@ -211,10 +228,39 @@ export function buildModel(phase) {
   }
   const cars=['#e9e4cf','#f2eee5','#9b5240','#42565c','#a6aa9c','#40453d','#d4cab6']
   function car(x,z,yaw=0){
-    const c=pick(cars)
-    box(x,.73,z,2,1.1,4.9,c,yaw)
-    box(x,1.42,z,1.86,.67,2.9,'#445050',yaw)
-    box(x,1.81,z,1.95,.21,2.93,c,yaw)
+    if(Math.abs(z-256)<8)return
+    const c=pick(cars),hood=rnd()<.46?'#e4dbc9':c
+    if(Math.abs(x)>19){
+      box(x,.73,z,2,1.06,4.86,c,yaw)
+      box(x,1.41,z,1.85,.47,2.85,'#445050',yaw)
+      box(x,1.71,z,1.89,.17,2.81,hood,yaw)
+      return
+    }
+    // Sloped windscreens, chrome trim and whitewall tyres for street-level views.
+    const sign=x<0?-1:1
+    const part=(a,y,d,w,h,l,color,angle=0)=>box(x+a,y,z+d*sign,w,h,l,color,0,0,angle*sign)
+    part(0,.79,0,1.94,.75,4.83,c)
+    part(0,1.16,0,1.89,.085,4.76,hood)
+    part(0,1.435,.087,1.76,.51,2.23,'#344a4d')
+    part(0,1.44,1.31,1.76,.115,.775,'#43565a',.74)
+    part(0,1.44,-1.25,1.76,.115,.802,'#536a68',-.74)
+    part(0,1.73,.04,1.85,.125,2.15,hood)
+    part(0,.597,2.45,1.98,.17,.15,'#aaaca2')
+    part(0,.82,2.43,.54,.205,.05,'#e3d9b9')
+    part(0,.91,-2.438,1.08,.32,.071,'#414c49')
+    for(const a of [-1,1]){
+      for(const d of [-1.52,1.52]){
+        put('wheel',x+a*.919,.358,z+d,.235,.723,.723,'#292b28')
+        put('wheel',x+a*1.044,.358,z+d,.022,.506,.506,'#c5c6b4')
+        put('wheel',x+a*1.066,.358,z+d,.025,.371,.371,'#838a80')
+      }
+      part(a*.888,1.43,.03,.067,.5,.094,c)
+      part(a*.889,1.43,1.30,.072,.16,.79,c,.74)
+      part(a*.889,1.43,-1.25,.072,.145,.84,c,-.74)
+      part(a*.971,.978,0,.035,.055,4.76,'#babab1')
+      part(a*.74,.96,2.43,.29,.185,.08,'#a74630')
+      part(a*.74,.91,-2.435,.32,.252,.08,'#f3e2b6')
+    }
   }
   function parking(x,z,cols,rows) {
     lot(x+cols*1.7,z+rows*6,cols*3.4+9,rows*12+7)
@@ -258,7 +304,7 @@ export function buildModel(phase) {
         grove(s*339,z+10,64,10,6)
       }
     }
-    house(-113,90,84,23,7,'gable','#8b6956')
+    if(phase===5)house(-113,90,84,23,7,'gable','#8b6956')
     house(-204,90,56,25,7,'gable',roof())
     lot(149,301,190,72)
     for(const x of [96,188])for(const z of [278,305,330])house(x,z,74,16,6,'gable',roof())
@@ -296,7 +342,11 @@ export function buildModel(phase) {
       house(118,417,40,17,6)
     }
   }
-  for(let i=0;i<(phase<2?8:55);i++)car(pick([5,11,-5,-11]),30+rnd()*653)
+  for(let i=0;i<(phase<2?5:32);i++){
+    const z=80+18*i+rnd()*5
+    if(Math.abs(z-372)>10)car(pick([-12,12]),z)
+  }
+  addStreet(root,phase,box,put,map)
   finish()
   root.add(terrain(map.finish()))
   return root
