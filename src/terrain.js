@@ -1,3 +1,5 @@
+import {height as basin} from "./region.js"
+import {locate} from "./routes.js"
 import * as T from 'three'
 
 export function random(seed) {
@@ -18,11 +20,11 @@ export const river = x=>-114+55*Math.sin((x-30)/158)+18*Math.sin((x+35)/93)
 const width = x=>46+6*Math.cos(x/138)+3*Math.sin(x/41)
 export const shore = (x,z)=>Math.abs(z-river(x))-width(x)
 const gauss = (x,z,a,b)=>Math.exp(-((x/a)**2+(z/b)**2))
-export function ground(x,z) {
+function localGround(x,z) {
   const range=Math.hypot(x,z)
   const detail=noise(x/200,z/200)*0.34+noise(x/75,z/75)*0.14+noise(x/29,z/29)*0.055+noise(x/10,z/10)*0.025
   const hills=gauss(x-420,z+836,560,330)*204+gauss(x+47,z+578,333,218)*86+gauss(x-1010,z+700,462,296)*190
-  const backdrop=smooth((range-1260)/1480)*(130+noise(x/640,z/590)*595)
+  const backdrop=0
   const height=(hills+backdrop)*(0.64+detail+0.28*noise(x/335,z/289))
   const plateau=gauss(x+10,z+370,218,135)*34
   const knoll=gauss(x+432,z+13,130,103)*38
@@ -34,6 +36,16 @@ export function ground(x,z) {
   const avenue=smooth((65-Math.abs(x))/32)*smooth((z+66)/66)
   const shops=smooth((43-Math.abs(z-256))/23)*smooth((441-Math.abs(x))/34)
   return (natural*(1-level)+42*level)*(1-approach)*(1-entrance)*(1-park)*(1-avenue)*(1-shops)
+}
+export function ground(x,z){
+  const r=Math.max(Math.abs(x),Math.abs(z))
+  const mix=smooth((r-820)/460)
+  const h=(mix<1?(1-mix)*localGround(x,z):0)+(mix?mix*basin(x,z):0)
+  if(r<182 && z>-216)return h
+  const path=locate(x,z,90)
+  if(!path||path.index<3)return h
+  const flat=path.half+(path.y>0?26:17)
+  return path.y+(h-path.y)*smooth((path.gap-flat)/(90-flat))
 }
 export const bridgePath=[[0,55],[0,22],[7,2],[27,-33],[46,-83],[65,-132],[84,-181],[90,-202],[87,-218],[77,-235],[51,-251],[4,-261],[-119,-270],[-215,-279],[-298,-306],[-380,-385],[-460,-630],[-630,-1110]]
 export function surface() {
@@ -112,13 +124,6 @@ export function surface() {
   road(bridgePath,16)
   stroke(bridgePath,'#e9debf',.65,[6,5])
   function finish() {
-    // Fine grain holds the illustration together at street and aerial scale.
-    const data=ctx.getImageData(0,0,4096,4096)
-    for(let i=0;i<data.data.length;i+=4){
-      const g=(rng()-.5)*19
-      for(let j=0;j<3;j++)data.data[i+j]+=g
-    }
-    ctx.putImageData(data,0,0)
     const tex=new T.CanvasTexture(canvas)
     tex.colorSpace=T.SRGBColorSpace
     tex.anisotropy=4
@@ -128,16 +133,15 @@ export function surface() {
 }
 
 export function terrain(map) {
-  const geometry=new T.PlaneGeometry(9000,9000,360,360).rotateX(-Math.PI/2)
+  const geometry=new T.PlaneGeometry(2560,2560,268,268).rotateX(-Math.PI/2)
   const {position,uv}=geometry.attributes
   const colors=[],c=new T.Color()
   for(let i=0;i<position.count;i++) {
     // Denser grid within the inner kilometre.
-    const scale=v=>v*(.42+.58*(v/4500)**2)
+    const scale=v=>v
     const x=scale(position.getX(i)),z=scale(position.getZ(i)),y=ground(x,z)
     position.setXYZ(i,x,y,z)
-    if(Math.max(Math.abs(x),Math.abs(z))>1270)uv.setXY(i,.93,.92)
-    else uv.setXY(i,.5+x/2560,.5-z/2560)
+    uv.setXY(i,.5+x/2560,.5-z/2560)
     const m=smooth((y-1)/43)
     const lit=noise(x/27,z/27)*.31+noise(x/87,z/87)*.27
     c.setRGB(1-m*(.89-lit*.5),1-m*(.76-lit*.79),1-m*(.56-lit*.89))

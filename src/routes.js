@@ -1,3 +1,4 @@
+import {avenues,grade} from './region.js'
 import {CatmullRomCurve3,Vector3, MathUtils} from 'three'
 
 function road(nodes) {
@@ -24,6 +25,9 @@ export const routes=[
   {name:'中山北路',early:'敕使街道',paths:[approach,deck,hillRoad]},
   {name:'營區商店街',paths:[cross]},
   {name:'圓山公園',paths:[park]},
+  ...avenues.map(([name,width,points,kind])=>({
+    name,width,kind,paths:[road(points.map(([x,z])=>[x,z,kind==='hill'||(kind==='homes'&&x>1600)?grade(x,z):0]))]
+  })),
 ]
 for(const route of routes)route.length=route.paths.reduce((sum,p)=>sum+p.getLength(),0)
 
@@ -42,9 +46,20 @@ export function pose(index,distance,shift=0){
   }
 }
 
+export function routeLabel(i,phase){
+  let name=routes[i].name
+  if(phase<2){
+    if(i===0)return routes[0].early
+    if(i===1)return '東西向小徑'
+    name=name.replace('陽明山','草山').replace('臺大','臺北帝大')
+  }
+  if(phase<4)name=name.replace(/美軍宿舍|眷舍街廓|宿舍巷/,'小徑')
+  return name
+}
+
 // Store the nearest road position rather than teleporting into buildings.
-export const samples=routes.map((route,i)=>Array.from({length:Math.ceil(route.length/3)+1},(_,n)=>{
-  const distance=Math.min(route.length,3*n)
+export const samples=routes.map((route,i)=>Array.from({length:Math.ceil(route.length/(i<3?3:7))+1},(_,n)=>{
+  const distance=Math.min(route.length,(i<3?3:7)*n)
   return {distance,...pose(i,distance)}
 }))
 export function nearest(point,phase){
@@ -60,10 +75,77 @@ export function nearest(point,phase){
 }
 
 export function lane(index,distance,offset,phase){
-  if(index!==0)return offset
+  if(index!==0)return routes[index].width?routes[index].width*.205*(phase===0?-1:1)+offset*.38:offset
   // Same camera corridor through time. The pre-MAAG stages are an unoccupied viewpoint.
   const narrow=MathUtils.smoothstep(distance,380,deckStart)
   const laneCenter=MathUtils.lerp(6,bridge.road/4,narrow)
   const clearance=MathUtils.lerp(2.3,bridge.road/4-1.12,narrow)
   return laneCenter*(phase===0?-1:1)+offset*clearance/2.3
+}
+
+// Spatial index for steering, surface elevation, and clearing the right-of-way.
+// A pose is a point on a road reference line. Manual driving retains independent
+// x/z and heading; only tyres at the edge are constrained to the carriageway.
+const grid=new Map()
+const key=(x,z)=>Math.floor(x/80)+10000*Math.floor(z/80)
+export function halfWidth(i,d){
+  if(i===0)return 15-10*MathUtils.smoothstep(d,380,deckStart)
+  return (routes[i].width||10)/2
+}
+samples.forEach((points,index)=>{
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i]
+    const x=a.position.x,z=a.position.z
+    const dx=b.position.x-x,dz=b.position.z-z
+    const length=Math.hypot(dx,dz)
+    if(length<.001)continue
+    const seg={index,a,b,x,z,dx,dz,length,yaw:Math.atan2(-dx,-dz)}
+    const k=key(x,z)
+    if(!grid.has(k))grid.set(k,[])
+    grid.get(k).push(seg)
+  }
+})
+export function locate(x,z,radius=35,prefer=-1){
+  const k=key(x,z),r=Math.ceil((radius+8)/80)
+  let best=radius*radius,hit=null,t=0,u=0,v=0
+  for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
+    const cell=grid.get(k+i+10000*j)
+    if(!cell)continue
+    for(const s of cell){
+      const f=MathUtils.clamp(((x-s.x)*s.dx+(z-s.z)*s.dz)/(s.length*s.length),0,1)
+      const a=x-s.x-s.dx*f,b=z-s.z-s.dz*f
+      let score=a*a+b*b
+      // At a junction the nearest centreline may be a narrower crossing.
+      // Keep the current road while the entire car fits on it, and otherwise
+      // prefer any drivable strip before clamping to an outer edge.
+      if(prefer>=0 && score<radius*radius){
+        const allowance=halfWidth(s.index,s.a.distance+(s.b.distance-s.a.distance)*f)-1.06
+        if(score<=allowance*allowance)score-=radius*radius*(s.index===prefer?2:1)
+      }
+      if(score<best){best=score;hit=s;t=f;u=a;v=b}
+    }
+  }
+  if(!hit)return null
+  const {index,a,b,yaw,dx,dz,length}=hit,distance=a.distance+(b.distance-a.distance)*t
+  return {index,distance,yaw,x:x-u,z:z-v,y:a.position.y+(b.position.y-a.position.y)*t,
+    gap:Math.hypot(u,v),side:(v*dx-u*dz)/length,half:halfWidth(index,distance)}
+}
+// Search the union of driveable strips rather than locking the car to a path.
+export function driveStep(car,steer,travel){
+  const angle=car.heading-steer*travel*.125
+  const x=car.x-Math.sin(angle)*travel,z=car.z-Math.cos(angle)*travel
+  const p=locate(x,z,27,car.index)
+  if(!p)return {...car,blocked:true}
+  const edge=p.half-1.06
+  const ratio=Math.min(1,edge/Math.max(.001,p.gap))
+  let nx=p.x+(x-p.x)*ratio,nz=p.z+(z-p.z)*ratio
+  if(p.index===0 && p.distance<409 && Math.abs(nx)<2.85 &&
+    ![50,256,372].some(at=>Math.abs(nz-at)<8))nx=Math.sign(car.x||1)*2.85
+  const moved=Math.hypot(nx-car.x,nz-car.z)
+  return {x:nx,z:nz,heading:angle,index:p.index,distance:p.distance,
+    blocked:Math.abs(travel)>.01&&moved<Math.abs(travel)*.12}
+}
+export function roadY(x,z){
+  const road=locate(x,z,25)
+  return road?road.y+(road.index<3?.04:.16):0
 }

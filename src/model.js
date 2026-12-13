@@ -1,3 +1,5 @@
+import {locate} from './routes.js'
+import {canopy} from './materials.js'
 import {addStreet} from './street.js'
 import * as T from 'three'
 import { ground, random, river, shore, surface, terrain } from './terrain.js'
@@ -5,6 +7,7 @@ import { ground, random, river, shore, surface, terrain } from './terrain.js'
 // Batch repeated architecture and vegetation so moving the camera costs few draw calls.
 function pieces(root) {
   const shapes={
+    leafy:new T.PlaneGeometry(),
     block:new T.BoxGeometry(),
     wheel:new T.CylinderGeometry(.5,.5,1,14).rotateZ(Math.PI/2),
     crown:new T.IcosahedronGeometry(1,1),
@@ -33,10 +36,11 @@ function pieces(root) {
     batch.push([obj.matrix.clone(),color])
   }
   function finish(){
+    const leaves=new T.MeshBasicMaterial({map:canopy(),alphaTest:.43,side:T.DoubleSide})
     for(const [cell,items] of Object.entries(batches)){
       const key=cell.split('|')[0]
       const geometry=shapes[key]
-      const mesh=new T.InstancedMesh(geometry,new T.MeshLambertMaterial({vertexColors:key==='crown',flatShading:true}),items.length)
+      const mesh=new T.InstancedMesh(geometry,key==='leafy'?leaves:new T.MeshLambertMaterial({vertexColors:key==='crown',flatShading:key!=='copse'&&key!=='crown'}),items.length)
       items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color))})
       mesh.castShadow=mesh.receiveShadow=true
       root.add(mesh)
@@ -56,9 +60,24 @@ export function buildModel(phase) {
        (z<28 && z>-207 && Math.abs(x-(18-z*.37))<22) ||
        (z<=-207 && z>-280 && x>-162 && x<122) ||
        (x>=-330 && x<274 && Math.abs(z-50+x*.049)<10))return
+    if(Math.max(Math.abs(x),Math.abs(z))>162){
+      const near=locate(x,z,23)
+      if(near&&near.index>=3&&near.gap<near.half+5)return
+    }
     const base=ground(x,z)-.6,c=pick(greens),w=h*(.25+.19*rnd())
+    if(!shrub&&h>5){
+      const angle=rnd()*3
+      put('leafy',x,base+h*.54,z,h*1.21,h*1.28,1,'#ece8cf',angle)
+      put('leafy',x,base+h*.54,z,h*1.21,h*1.28,1,'#ffffeb',angle+1.57)
+      return
+    }
     if(!shrub)put('trunk',x,base+h*.28,z,h*.072,h*.63,h*.072,'#665642')
-    if(shrub && base>5)put('copse',x,base+h*.45,z,w*1.62,h*.61,w*1.58,new T.Color(c).multiplyScalar(.62),6*rnd())
+    if(shrub && h>6){
+      const angle=rnd()*Math.PI
+      const tone=new T.Color(c).lerp(new T.Color('#eeeeea'),.57)
+      put('leafy',x,base+h*.35,z,w*4.5,h*1.5,1,tone,angle)
+      put('leafy',x,base+h*.35,z,w*4.5,h*1.5,1,tone,angle+1.57)
+    }
     else put(shrub||Math.abs(x)>455||z>510?'copse':'crown',x,base+h*.68,z,w,h*.44,w*.97,c,6*rnd())
     if(!shrub && h>6 && Math.abs(x)<455 && z<515)put('crown',x+w*.59,base+h*.54,z+w*.18,w*.74,h*.31,w*.79,c,rnd()*6)
   }
@@ -81,6 +100,8 @@ export function buildModel(phase) {
   const roofs=['#8f614a','#935b41','#b37655','#765749','#7e7870','#676662','#965d4b','#736e61']
   const walls=['#e0cfb2','#dfd2b4','#f3e7d1','#c7b594','#ded2bf']
   function house(x,z,w,d,h,style='gable',color=pick(roofs),base=0,detail=true) {
+    const road=locate(x,z,Math.max(w,d)/2+22)
+    if(road&&road.index>=3&&road.gap<road.half+Math.hypot(w,d)/2+1)return
     const wall=pick(walls)
     box(x,base+h/2,z,w,h,d,wall)
     const eave=base+h
@@ -341,11 +362,12 @@ export function buildModel(phase) {
 }
 
 export function freeModel(root){
+  const released=new Set()
   root.traverse(m=>{
     if(!m.isMesh)return
-    m.geometry.dispose()
-    m.material.map?.dispose()
-    m.material.dispose()
+    for(const resource of [m.geometry,m.material.map,m.material]){
+      if(resource&&!released.has(resource)){resource.dispose();released.add(resource)}
+    }
     if(m.isInstancedMesh)m.dispose()
   })
 }

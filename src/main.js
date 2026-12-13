@@ -1,3 +1,6 @@
+import {baseRegion,neighbourhoods} from './city.js'
+import {bindAtlas} from './atlas.js'
+import {film} from './film.js'
 import {sources,years,referenceFor} from './evidence.js'
 import {driveMode} from './drive.js'
 import * as T from 'three'
@@ -8,6 +11,7 @@ import { timeline,ticks,visiblePlaces } from './history.js'
 
 const $=q=>document.querySelector(q)
 const icons={
+  film:'M3 4h18v16H3zM7 4v16m10-16v16M3 8h4m-4 4h4m-4 4h4m10-8h4m-4 4h4m-4 4h4M7 12h10',
   car:'M3 16v-5l2-6h14l2 6v5H3ZM3 11h18M6 16v3H3v-3M18 16v3h3v-3M6 13.6h2M16 13.6h2',
   cube:'M12 2 2 7.5v10L12 23l10-5.5v-10L12 2ZM2 7.5l10 5.4 10-5.4M12 13v10M7 5l10 5.3',
   map:'M2 5 9 2l6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17',
@@ -37,21 +41,42 @@ renderer.shadowMap.type=T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate=false
 viewport.appendChild(renderer.domElement)
 scene.background=new T.Color('#d6e2dc')
+const pixels=new Uint8Array(256*256)
+let seed=1147
+for(let i=0;i<pixels.length;i++){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  pixels[i]=seed>>>24
+}
+const noise=new T.DataTexture(pixels,256,256,T.RedFormat)
+noise.magFilter=noise.minFilter=T.LinearFilter
+noise.wrapS=noise.wrapT=T.RepeatWrapping
+noise.needsUpdate=true
 const sky=new T.Mesh(new T.SphereGeometry(5300,40,16),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,
+  side:T.BackSide,depthWrite:false,uniforms:{grain:{value:noise}},
   vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`varying vec3 ray;
+    uniform sampler2D grain;
+    float cloud(vec2 uv){
+      return .49*texture2D(grain,uv).r+.27*texture2D(grain,uv*2.1).r+
+             .14*texture2D(grain,uv*4.4).r+.07*texture2D(grain,uv*9.1).r+.03*texture2D(grain,uv*19.).r;
+    }
     void main(){
       vec3 dir=normalize(ray);
       vec3 sky=mix(vec3(.91,.87,.71),vec3(.196,.48,.69),smoothstep(-.035,.64,dir.y));
+      if(dir.y>.015){
+        vec2 uv=dir.xz*(.016/max(.05,dir.y));
+        float haze=smoothstep(.4,.69,cloud(uv));
+        sky=mix(sky,vec3(.99,.945,.855),haze*.78*smoothstep(.015,.23,dir.y));
+      }
       float glare=max(dot(dir,normalize(vec3(-.64,.63,-.3))),0.);
       sky+=vec3(.94,.73,.44)*(pow(glare,16.)*.26+pow(glare,600.));
       gl_FragColor=vec4(sky,1.);
       #include <colorspace_fragment>
     }`
 }))
+sky.renderOrder=1000
 scene.add(sky)
-scene.fog=new T.FogExp2('#d4dfdb',.00047)
+scene.fog=new T.FogExp2('#f5f0db',.00047)
 const sun=new T.DirectionalLight('#fff0d4',2.92)
 sun.position.set(-640,630,-300)
 sun.castShadow=true
@@ -63,7 +88,7 @@ scene.add(sun,new T.HemisphereLight('#ebf3ff','#bfbdab',1.34))
 
 const controls=new OrbitControls(camera,renderer.domElement)
 controls.minDistance=95
-controls.maxDistance=1680
+controls.maxDistance=4800
 controls.maxPolarAngle=Math.PI*.466
 controls.minPolarAngle=.001
 controls.screenSpacePanning=false
@@ -72,10 +97,61 @@ controls.panSpeed=.65
 controls.zoomSpeed=.86
 let width,height,current=-1,phase=-1,model,labels=[],selection=null,interval,flight,scheduled
 const ride=driveMode({scene,camera,controls,render:requestDraw,stopTime:pause,close:closePanels,resetSize:resize})
+film()
+const base=baseRegion()
+let city,cityStage=-1
+scene.add(base,sun.target)
+const shadowCenter=new T.Vector3(0,0,0)
+function drawWorld(){
+  const anchor=ride.active?camera.position:controls.target
+  const far=Math.hypot(anchor.x,anchor.z)>2100
+  const height=camera.position.y-anchor.y
+  const radius=ride.active?146:Math.min(1500,Math.max(580,height*1.6))
+  if(shadowCenter.distanceTo(anchor)>radius*.39||Math.abs(sun.shadow.camera.right-radius)>radius*.3){
+    shadowCenter.copy(anchor)
+    sun.position.set(-640,630,-300).add(anchor)
+    sun.target.position.copy(anchor)
+    Object.assign(sun.shadow.camera,{left:-radius,right:radius,top:radius,bottom:-radius})
+    sun.shadow.normalBias=ride.active?.09:.75
+    sun.shadow.camera.updateProjectionMatrix()
+    renderer.shadowMap.needsUpdate=true
+  }
+  const limit=ride.active?1650:Math.max(3000,height*2.6)
+  scene.fog.density=ride.active?(anchor.y>130?.00172:.00126):Math.min(.00056,1.45/Math.max(height,1))
+  sky.scale.setScalar(Math.max(1,(height+3900)/5100))
+  sky.position.copy(camera.position)
+  model.visible=!far||height>1000
+  for(const m of city.children){
+    const d=m.userData.distance
+    if(!d)continue
+    const s=m.boundingSphere
+    m.visible=s.center.distanceTo(camera.position)<s.radius+Math.min(limit,d+(ride.active?0:height*1.3))
+  }
+  for(const layer of base.children)for(const mesh of layer.children){
+    if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere()
+    const s=mesh.geometry.boundingSphere
+    mesh.visible=s.center.distanceTo(camera.position)<s.radius+limit
+  }
+  renderer.render(scene,camera)
+}
+bindAtlas({
+  getPhase:()=>phase,getCar:()=>ride.active?ride.carState():null,
+  pause(){pause();ride.brake();closePanels();cancelAnimationFrame(flight)},
+  fly(x,z){
+    ride.leave()
+    const y=ground(x,z)
+    move(new T.Vector3(x+78,y+255,z+520),new T.Vector3(x,y,z+77),false)
+  },
+  drive(x,z){
+    if(!ride.active)$('#drive').click()
+    ride.startAt(x,z)
+  }
+})
 function resize(){
   width=viewport.clientWidth
   height=viewport.clientHeight
   camera.near=ride.active?.076:2
+  camera.far=ride.active?6100:12500
   camera.aspect=width/height
   camera.fov=width<760?49:40
   camera.updateProjectionMatrix()
@@ -111,19 +187,17 @@ function requestDraw(){
     scheduled=null
     if(ride.active){
       ride.orient()
-      sky.position.copy(camera.position)
-      renderer.render(scene,camera)
+      drawWorld()
       drawLabels()
       return
     }
-    controls.target.y=0
+    controls.target.y=ground(controls.target.x,controls.target.z)
     const before=controls.target.clone()
-    controls.target.clamp(new T.Vector3(-920,0,-1800),new T.Vector3(920,0,785))
+    controls.target.clamp(new T.Vector3(-7180,0,-14800),new T.Vector3(14400,1300,13000))
     camera.position.add(controls.target.clone().sub(before))
     camera.position.y=Math.max(ground(camera.position.x,camera.position.z)+20,camera.position.y)
     camera.lookAt(controls.target)
-    sky.position.copy(camera.position)
-    renderer.render(scene,camera)
+    drawWorld()
     $('#compass svg').style.transform='rotate('+controls.getAzimuthalAngle()+'rad)'
     const top=controls.getPolarAngle()<.16
     $('#top').setAttribute('aria-pressed',top)
@@ -138,16 +212,29 @@ function zoom(factor){
 $('#plus').onclick=()=>zoom(.7)
 $('#minus').onclick=()=>zoom(1.45)
 $('#drive').onclick=()=>{
-  if(ride.active){ride.leave();closePanels();move(...home(),false)}
+  if(ride.active){aerial(false)}
   else{
     cancelAnimationFrame(flight)
+    const {x,z}=controls.target
     ride.enter(phase)
+    if(Math.hypot(x,z)>600)ride.startAt(x,z)
+    else if(Math.hypot(ride.carState().x,ride.carState().z)>600)ride.startAt(0,356)
     $('#top').setAttribute('aria-pressed',false)
     $('#perspective').setAttribute('aria-pressed',false)
   }
 }
-$('#home').onclick=$('#perspective').onclick=()=>{const animate=!ride.active;ride.leave();closePanels();move(...home(),animate)}
-$('#top').onclick=()=>{const animate=!ride.active;ride.leave();closePanels();move(new T.Vector3(0,width<760?1350:1580,130),new T.Vector3(0,0,128),animate)}
+function aerial(vertical){
+  const animate=!ride.active
+  const {x,z}=ride.active?ride.carState():controls.target
+  ride.leave()
+  closePanels()
+  const focus=new T.Vector3(x,ground(x,z),z)
+  const offset=vertical?new T.Vector3(0,width<760?1350:1580,2):new T.Vector3(24,284,615)
+  move(focus.clone().add(offset),focus,animate)
+}
+$('#home').onclick=()=>{const animate=!ride.active;ride.leave();closePanels();move(...home(),animate)}
+$('#perspective').onclick=()=>aerial(false)
+$('#top').onclick=()=>aerial(true)
 $('#compass').onclick=()=>{
   if(ride.active)return ride.forward()
   const d=camera.position.clone().sub(controls.target)
@@ -190,11 +277,16 @@ function drawLabels(){
   const tools=$('.camera').getBoundingClientRect(),top=viewport.getBoundingClientRect().top
   const taken=[{l:0,t:0,r:width<760?300:433,b:ride.active?156:width<760?66:82},{l:width-125,t:0,r:width,b:104},
     {l:tools.left,t:tools.top-top,r:width,b:tools.bottom-top}]
+  if(ride.active){
+    const rect=$('#minimap').getBoundingClientRect()
+    taken.push({l:rect.left,t:rect.top-top,r:rect.right,b:rect.bottom-top})
+  }
   const order=selection?[...labels].sort((a,b)=>(b.point===selection)-(a.point===selection)):labels
   for(const {el,point,position,w,h} of order){
     const pos=position.clone().project(camera)
     const x=Math.round((pos.x+1)*width/2),y=Math.round((1-pos.y)*height/2)
     el.hidden=true
+    if(point.regional && position.distanceTo(camera.position)>Math.max(2600,controls.getDistance()*2))continue
     if(ride.active && (point.far||point.water||point.road||position.distanceTo(camera.position)>235))continue
     if(Math.abs(pos.z)>1||x<8||x>width-8||y<8||y>maxY)continue
     const plain=point.water||point.road||point.far
@@ -240,7 +332,7 @@ function select(point){
   $('#detail h2').textContent=point.name
   $('#detail p').textContent=point.info
   const ref=referenceFor(point.name)
-  $('#confidence').textContent=point.far?'遠景方位示意':ref==='bridge'?'橋寬參照文史資料 · 橋位概估':
+  $('#confidence').textContent=point.regional?'區域示意 · 道路與建築推估':point.far?'遠景方位示意':ref==='bridge'?'橋寬參照文史資料 · 橋位概估':
     phase===5?'依航拍圖定位 · 外觀推估':'由後期照片回推 · 位置待考'
   $('#cite').hidden=!ref
   $('#cite').onclick=()=>showSources([ref])
@@ -252,8 +344,9 @@ function focus(point){
   showNames(true)
   if(ride.active)return ride.jump(point)
   const {x,z}=point
-  const target=new T.Vector3(x,0,z+(point.height?12:50))
-  move(new T.Vector3(x+68,point.height?211:156,z+306),target)
+  const y=ground(x,z)
+  const target=new T.Vector3(x,y,z+(point.height?12:50))
+  move(new T.Vector3(x+68,y+(point.height?211:156),z+306),target,!point.regional)
 }
 function filterList(){
   const query=$('#drawer input').value.trim().toLowerCase().replaceAll('台','臺')
@@ -351,6 +444,13 @@ function setTime(i){
     if(model){scene.remove(model);freeModel(model)}
     phase=stage
     ride.setPhase(phase)
+    const tier=phase===3?2:phase
+    if(tier!==cityStage){
+      if(city){scene.remove(city);freeModel(city)}
+      city=neighbourhoods(phase)
+      scene.add(city)
+      cityStage=tier
+    }
     model=buildModel(phase)
     scene.add(model)
     renderer.shadowMap.needsUpdate=true
@@ -372,7 +472,7 @@ $('#play').onclick=()=>{
   },5200)
 }
 document.addEventListener('keydown',e=>{
-  if($('#sources').open)return
+  if($('#sources').open||$('#mapPanel').open)return
   if(e.key==='Escape'){
     if(drawer.hidden && detail.hidden && ride.active)$('#drive').click()
     else closePanels()

@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#142f31">
   <link rel="icon" href="data:,">
-  <title>臺北時光地圖 ︱ 圓山・1944–1960 年代</title>
+  <title>臺北時光地圖 ︱ 臺北全境・1944–1960 年代</title>
   <link rel="stylesheet" href="/src/style.css">
 </head>
-<body>
+<body class="film">
 <header>
   <svg class="emblem" viewBox="0 0 50 44" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
     <circle cx="29" cy="10" r="6.5" fill="currentColor" stroke="none"/>
@@ -16,13 +16,15 @@
   </svg>
   <h1>臺北時光地圖</h1><span class="english">TAIPEI TIME ATLAS</span>
   <nav>
+    <button id="atlas" data-icon="map" aria-label="全市導覽">全市導覽</button>
+    <button id="film" data-icon="film" aria-pressed="true" aria-label="底片效果">底片</button>
     <button id="index" data-icon="list">地點索引</button>
     <button id="labels" role="switch" aria-checked="true">地名標示<i></i></button>
     <button id="about" data-icon="book">史料說明</button>
   </nav>
 </header>
 <main>
-  <div id="viewport"></div>
+  <div id="viewport"></div><div id="grain"></div>
   <div id="markers"></div>
   <div class="views toolbar">
     <button id="perspective" data-icon="cube" aria-pressed="true">航拍視角</button>
@@ -35,6 +37,7 @@
       <select id="stop" aria-label="前往沿途地點"></select>
       <input id="distance" type="range" min="0" max="1000" value="0" aria-label="路線進度">
     </div>
+    <button id="minimap" aria-label="全市路網與駕車位置"><canvas id="radar" width="380" height="282"></canvas><span id="roadName"></span></button>
     <button id="turn" hidden></button>
     <div class="driveControls">
       <div class="gauge"><b id="speed">0</b> km/h</div>
@@ -42,8 +45,8 @@
       <button id="seat">駕駛座</button>
       <button id="ahead" data-icon="locate" aria-label="看向前方" title="看向前方"></button>
       <div class="pedals">
-        <button data-hold="KeyA" aria-label="向左偏移">◀</button>
-        <button data-hold="KeyD" aria-label="向右偏移">▶</button>
+        <button data-hold="KeyA" aria-label="向左轉向">◀</button>
+        <button data-hold="KeyD" aria-label="向右轉向">▶</button>
         <button data-hold="KeyS" aria-label="倒車">倒車</button>
         <button data-hold="Space" aria-label="煞車">煞車</button>
         <button data-hold="KeyW" aria-label="前進">前進</button>
@@ -68,7 +71,7 @@
     <button id="fullscreen" data-icon="expand" aria-label="全螢幕" title="全螢幕"></button>
   </div>
   <div id="hint" data-icon="mouse">拖曳旋轉　·　滾輪縮放　·　點選地名</div>
-  <div id="accuracy">依航拍圖推估重建</div>
+  <div id="accuracy">歷史情境重建 · 非實拍</div>
   <section id="timeline" aria-label="歷史時間軸">
     <div class="event">
       <div class="date"><strong id="year"></strong><span id="month"></span></div>
@@ -90,10 +93,24 @@
     <div class="panelhead"><h2></h2><button data-icon="close" aria-label="關閉"></button></div>
     <p></p><div id="confidence"></div><button id="cite" data-icon="book">相關史料</button><button id="focus" data-icon="locate">移至此處</button>
   </aside>
+  <dialog id="mapPanel">
+    <div class="panelhead"><h2>臺北全市導覽</h2><button data-icon="close" aria-label="關閉"></button></div>
+    <div class="mapGrid">
+      <div id="cityMap"><canvas width="920" height="1100"></canvas></div>
+      <div class="mapInfo">
+        <h3>前往地點</h3>
+        <select id="destination" aria-label="選擇目的地"></select>
+        <p id="district"></p>
+        <button id="fly" data-icon="cube">航拍此地</button>
+        <button id="arrive" data-icon="car">從這裡開車</button>
+        <p class="mapNote">點選地圖可前往最近的路段。37 條示意路線串起現今臺北 12 區的代表地點。地形參照 SRTM，未逐街測繪。</p>
+      </div>
+    </div>
+  </dialog>
   <dialog id="sources">
     <div class="panelhead"><h2>史料與重建說明</h2><button data-icon="close" aria-label="關閉"></button></div>
     <h3>從中山北路向北望</h3>
-    <p>本圖以一張標有「台北，台灣 1960 年代」的斜航拍照片為依據，依道路、橋梁、河彎與建物相對位置手工建模。照片的確切年份與拍攝者待考。視野集中在圓山與中山北路三段，遠山和周邊市街為示意，遠處地名僅提示方位。</p>
+    <p>本圖以一張標有「台北，台灣 1960 年代」的斜航拍照片為依據，依道路、橋梁、河彎與建物相對位置手工建模。照片的確切年份與拍攝者待考。圓山外的全市地形依 SRTM 雷達高程示意。主要道路、聚落、商店及招牌以年代特徵重建，未逐街測繪。底片效果可在上方關閉。</p>
     <h3>怎麼讀時間軸</h3>
     <p>1945 年日本宣布投降、簽署降書、在臺北舉行受降典禮，是三件相繼發生的事。在臺受降由中華民國代表執行。美軍顧問團於 1951 年來臺，協防司令部於 1955 年成立。</p>
     <p>時間軸以事件為界。戰前景觀、神宮拆建和營區出現先後為推估。單位成立年份並不代表各棟建築落成或遷入的日期。模型沿用同一河道，未逐年還原地形、戰損及每棟建築。1960 年代場景採用中山橋拓寬前的形制。</p>
@@ -109,13 +126,13 @@
       <a href="https://gissrv4.sinica.edu.tw/gis/taipei.aspx" target="_blank" rel="noopener">中央研究院 · 臺北市百年歷史地圖</a>
     </div>
     <h3>駕車漫遊</h3>
-    <p>選擇路線與地點，或按「自動巡遊」沿路行駛。W／S 控制前進與倒車，A／D 在路幅內左右偏移，空白鍵停車。拖曳可環視，按準星看回前方。接近路口時可按「轉入」切換道路。手機可長按下方控制鍵。時間軸會保留當下的路段位置。</p>
+    <p>選擇路線與地點，或按「自動巡遊」沿路行駛。W／S 控制前進與倒車，A／D 轉動方向盤，在路口自由轉向，空白鍵停車。拖曳可環視，按準星看回前方。接近路口時可按「轉入」切換道路。手機可長按下方控制鍵。時間軸會保留當下的路段位置。</p>
     <p>吉普車為 Blender 製作的年代風格模型，1944、1945 年僅提供沿街視角。行車線、里程比例、店招、路樹和街景細節為推估，並無軍人行程或路線紀錄可供核實。</p>
     <h3>航拍視角</h3>
     <p>拖曳旋轉，右鍵拖曳平移，滾輪縮放。觸控可用兩指縮放與平移。按左右方向鍵切換年代，Esc 關閉面板。</p>
     <!-- downloads -->
   </dialog>
-  <div id="loading">正在重建圓山景觀…</div>
+  <div id="loading">正在重建臺北街景與山勢…</div>
 </main>
 <script type="module" src="/src/main.js"></script>
 </body></html>

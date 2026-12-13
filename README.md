@@ -1,20 +1,18 @@
-# 臺北時光地圖 · 圓山
+# 臺北時光地圖 · 1944 至 1960 年代
 
 [開啟 GitHub Pages 全景](https://clarencechien.github.io/us-in-tw-hist/)
 
-以 Three.js 重建從中山北路三段向北眺望基隆河、圓山與劍潭山的局部全景。預設開啟 1960 年代。切換年代會保持鏡頭位置，方便觀察同一地點。
+以 Three.js 重建從中山北路三段向北眺望基隆河、圓山與劍潭山的斜航拍視角。預設開啟 1960 年代。點選時間軸的八個節點，從同一位置回看戰前與戰後。右上「底片」可切換暖色、暗角與顆粒，模擬老照片的色調。所有場景均為 3D 情境重建。
 
-## 駕車回到圓山
+## 從圓山開到天母與陽明山
 
-點選「駕車漫遊」進入中山北路。按「自動巡遊」沿路行駛，或以 W／S 前進與倒車、A／D 左右偏移、空白鍵煞車。手機可長按控制鍵。點「駕駛座」切換視角，拖曳環視，按準星看回前方。點「結束漫遊」回到航拍。
+點「全市導覽」，用選單或地圖選取目的地，按「航拍此地」或「從這裡開車」。可從地點索引搜尋「天母美軍宿舍」「陽明山美軍宿舍」「長春街宿舍群」等地點。駕車時點小地圖會再開啟全市導覽。
 
-- **中山北路** ｜ 自南向北經營區、橋面、基隆河與北岸山腳。
-- **營區商店街** ｜ 自西向東穿過林蔭大道，途經商店和海軍販賣部一帶。
-- **圓山公園** ｜ 沿動物園和兒童樂園南側往東。
+- **手動駕車**　W／S 前進與倒車，A／D 轉向，空白鍵煞車。也可用方向鍵或長按手機控制鍵。路口可以直接轉彎。車輛限制在建模的車道範圍，未設建築和其他車輛的碰撞模擬。
+- **看街景**　拖曳環視，按準星回正。「駕駛座」切換視角。結束漫遊可從空中繼續看當地地形。1944 年與 1945 年隱藏美軍吉普車，改用沿街視角。
+- **自動巡遊**　沿選取的路線前行，按煞車停止。由中山北路向北會接續士林與天母段。在士林街可按「轉入仰德大道」上陽明山，在山仔后轉入宿舍區。也可以用選單切換路線，跳到沿途地點或拖曳滑桿前往路段中的任意位置。
 
-可在路口按「轉入」換路，也能從選單切換路線、跳到附近景點或用滑桿調整進度。地點索引會把鏡頭移到鄰近路段。駕車採引導路線，僅在道路範圍內偏移。車速依場景單位估算。路線、路牌和車輛都是敘事示意，沒有對應到特定軍人的實際行程。
-
-在橋上停車並切換年份，可以從同一路段看明治橋與中山橋的地名更迭。1944 和 1945 年隱藏美軍吉普車，改用沿街視角。
+以現今臺北 12 個行政區的代表地點為導覽範圍，37 條示意路線在模型中合計約 150 公里。地區與路線選單部分使用現代通稱，方便定位。道路分布、街屋、招牌、車輛和行程皆有推估，未逐巷重建。郊區採較低密度的聚落、田地和林地，街道細節集中在圓山、舊城、天母和山仔后。
 
 ## 開啟與開發
 
@@ -33,14 +31,14 @@ npm run build
 
 ## 史料界線
 
-構圖依據為委託者提供、題有「台北，台灣 1960 年代」的北向斜航拍圖。照片作者及拍攝日期待考，原圖未收錄。由路軸、河彎、橋梁與營區相對關係目視建模。坐標屬場景內部單位，無經緯度校正。河道、山形、道路與建物量體均為示意。四周市街、樹木、車輛由固定亂數種子生成，不能用於個別地址辨識。
+構圖依據為委託者提供、題有「台北，台灣 1960 年代」的北向斜航拍圖。照片作者及拍攝日期待考，原圖未收錄。由路軸、河彎、橋梁與營區相對關係目視建模。圓山核心以手工構圖，外圍以約東經 121.524°、北緯 25.075° 為原點，在局部平面上換算高程。河道、山形、道路與建物量體均為示意。四周市街、樹木、車輛由固定亂數種子生成，不能用於個別地址辨識。
 
 | 時間 | 事件與場景 |
 | --- | --- |
 | 1944 | 日治末期，敕使街道、明治橋、臺灣神宮。神宮於該年改稱，未細分火災前後。 |
 | 1945-08-15 | 日本天皇廣播宣布接受《波茨坦公告》。 |
 | 1945-09-02 | 日本在東京灣簽署降書。與八月沿用同一個戰時示意場景。 |
-| 1945-10-25 | 中華民國代表陳儀在臺北公會堂受降，會場位於畫面範圍外。模型由此切換至戰後階段。 |
+| 1945-10-25 | 中華民國代表陳儀在臺北公會堂受降。地點索引可定位公會堂。模型由此切換至戰後階段。 |
 | 1951-05-01 | 美軍顧問團團長蔡斯抵臺。 |
 | 1952 | 圓山大飯店開幕。以低樓示意早期館舍。 |
 | 1955 年末 | 以當年 11 至 12 月的職銜標出美軍協防臺灣司令部（USTDC）。 |
@@ -54,6 +52,10 @@ npm run build
 
 | 查閱資料 | 用在模型或時間軸的哪一部分 |
 | --- | --- |
+| [駐臺美軍鏡頭下1950-60年代的臺灣](https://matters.news/@ecthelion1993/%E9%A7%90%E8%87%BA%E7%BE%8E%E8%BB%8D%E9%8F%A1%E9%A0%AD%E4%B8%8B1950-60%E5%B9%B4%E4%BB%A3%E7%9A%84%E8%87%BA%E7%81%A3-bafyreiavals4w25quexryd62phbmslpwykt3onaudabwch6wml4emeoqma) | 透過[文章存檔](https://github.com/NodeBE4/teahouse/blob/HEAD/_posts/2021-10-12-駐臺美軍鏡頭下1950-60年代的臺灣.md)閱讀 Richard Thompson 與 Jack Hornbeck 的街景圖說。海軍販賣部英文店名與店前停車場參考後者，未能比對照片原片。 |
+| [山仔后美軍眷區](https://github.com/learnresearcher/taipei-image-map/blob/c2852f8def687ee5e50f9610b70619d695961aa8/Subdistrict/Shilin/Yangmingshan-Shilin/山仔后美軍眷區.html) | 近年現場照片用於比對單層眷舍、低斜屋頂、紅磚牆、窗框、庭院與街廓。天母以相似房型示意。 |
+| [1944 航照索引](https://github.com/cypresswoo/liugong_canal_map/blob/HEAD/tools/build_layers.py) | 查得 Taipei_aerialphoto_1944 圖層名，未取得圖磚。未按該年航照校正建物。 |
+| [NASA／USGS SRTM3，AllenAI 鏡像](https://huggingface.co/datasets/allenai/srtm-global-void-filled) | 2000 年現代地貌，格距約 90 公尺。壓低盆地屋頂雜訊，手工整平道路與山區住宅臺地。 |
 | [美國國務院 FRUS，1947 年第七卷文件 328](https://history.state.gov/historicaldocuments/frus1947v07/d328) | 以駐臺北領事報告的編註核對 1945 年 10 月 25 日的受降與接收。 |
 | [FRUS，1951 年第七卷第二冊文件 128](https://history.state.gov/historicaldocuments/frus1951v07p2/d128) | 7 月 6 日報告引述 6 月 27 日致蔡斯信，明列 5 月 1 日抵臺。顧問團早期營舍的棟數與位置仍為推估。 |
 | [FRUS，1955–1957 年第二卷人物表](https://history.state.gov/historicaldocuments/frus1955-57v02/persons) | Alfred M. Pride 條目分列 4 至 10 月與 11 至 12 月的不同司令部名稱。因此選年末呈現 USTDC。 |
@@ -62,7 +64,7 @@ npm run build
 | [北市影像地圖，明治橋部件存放處](https://github.com/learnresearcher/taipei-image-map/blob/c2852f8def687ee5e50f9610b70619d695961aa8/Subdistrict/Shilin/Hougang/明治橋部件存放處.html) | 文史整理所列的 1933 年第二代明治橋全長 120 公尺，車道寬 10 公尺，兩側人行道各 3.5 公尺。模型按此設定橋身、石欄及一對青銅燈柱，兩端另加引道。1960 年代場景採 1968 年拓寬前的形制。橋拱分段和引道曲率仍為示意。 |
 | [Taiwan.md，圓山大飯店](https://github.com/frank890417/taiwan-md/blob/0f052d1bfe92bbd73e67e364a6fe2fd165c24c0a/knowledge/History/圓山大飯店.md) | 二手資料用於比對早期兩層樓描述。兩翼依照片位置在 1960 年代呈現，無法確定增建時間。 |
 
-FRUS 文件以[美國國務院歷史辦公室公開 XML](https://github.com/HistoryAtState/frus/tree/e971439bc93cff20e2e72f7ed8a70118b336b954/volumes)核讀。前述文獻只能支持各自列出的細節，未提供建物精確坐標。其他街道與地標仍以使用者的斜航拍圖為主要依據。
+FRUS 文件以[美國國務院歷史辦公室公開 XML](https://github.com/HistoryAtState/frus/tree/e971439bc93cff20e2e72f7ed8a70118b336b954/volumes)核讀。前述文獻只能支持各自列出的細節，未提供建物精確坐標。圓山之外的街區依地理關係與年代特徵推估。外部照片未收錄到網站。
 
 ## 延伸查考
 
@@ -71,7 +73,20 @@ FRUS 文件以[美國國務院歷史辦公室公開 XML](https://github.com/Hist
 - [美國國務院，Foreign Relations of the United States, 1955–1957, Volume II, China](https://history.state.gov/historicaldocuments/frus1955-57v02)
 - [中央研究院，臺北市百年歷史地圖](https://gissrv4.sinica.edu.tw/gis/taipei.aspx)
 
+## 重製區域高程
+
+下載 [N24E121](https://huggingface.co/datasets/allenai/srtm-global-void-filled/resolve/main/N24/SRTM3N24E121V2.tif) 與 [N25E121](https://huggingface.co/datasets/allenai/srtm-global-void-filled/resolve/main/N25/SRTM3N25E121V2.tif)。以安裝 Pillow 的 Python 執行以下命令，產生已隨專案附上的 `src/assets/basin.json`。
+
+```sh
+python3 tools/elevation.py SRTM3N24E121V2.tif SRTM3N25E121V2.tif
+```
+
 ## 檔案
+
+- `src/region.js` 地形取樣、區域地點、道路與水系。
+- `src/atlas.js` 全市導覽與駕車小地圖。
+- `src/city.js` 道路、宿舍、街屋及街區地標。
+- `src/materials.js` 與 `src/film.js` 路面、磚牆、店招、樹冠及底片效果。
 
 - `src/history.js` 時間軸、年代可見性、位置註解與標示點。
 - `src/terrain.js` 地形、河彎、路網與地表材質。

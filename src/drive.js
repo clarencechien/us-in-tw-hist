@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import jeep from './assets/jeep.glb?url&inline'
-import {lane,nearest,pose,routes} from './routes.js'
+import {radar} from './atlas.js'
+import {routeLabel,driveStep,roadY,lane,nearest,pose,routes} from './routes.js'
 import {ground} from './terrain.js'
 import {visiblePlaces} from './history.js'
 
@@ -11,6 +12,22 @@ const v=(...coords)=>new T.Vector3(...coords)
 const codes=['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
 export function driveMode({scene,camera,controls,render,stopTime,close,resetSize}){
   let active=false,phase=5,index=0,distance=102,offset=0,speed=0,automatic=false
+  let manual=null,stopList=[]
+  function carState(){
+    if(manual)return manual
+    const {position:p,yaw:heading}=pose(index,distance,lane(index,distance,0,phase))
+    return {x:p.x,z:p.z,heading,index,distance}
+  }
+  function startAt(x,z){
+    brake()
+    const spot=nearest({x,z},phase)
+    index=spot.index
+    distance=spot.distance
+    manual=viewTarget=null
+    offset=yaw=pitch=0
+    updateRoute()
+    render()
+  }
   let yaw=0,pitch=0,drag=null,cockpit=false,last=0,frame=0,car,stops=[],current,viewTarget=null
   const held=new Set(),canvas=controls.domElement
   const wheels=[]
@@ -46,24 +63,24 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     const road=$('#road')
     road.replaceChildren()
     routes.forEach((r,i)=>{
-      const name=i===0&&phase<2?r.early:i===1&&phase<2?'東西向小徑':r.name
+      const name=routeLabel(i,phase)
       road.add(new Option(name,i))
     })
     road.value=String(index)
-    stops=visiblePlaces(phase).filter(p=>!p.far&&!p.road).map(point=>({point,...nearest(point,phase)}))
-      .filter(p=>p.index===index).sort((a,b)=>a.distance-b.distance)
+    stopList[phase]??=visiblePlaces(phase).filter(p=>!p.far&&!p.road).map(point=>({point,...nearest(point,phase)}))
+    stops=stopList[phase].filter(p=>p.index===index).sort((a,b)=>a.distance-b.distance)
     const select=$('#stop')
     select.replaceChildren(new Option('沿途地點',''))
     stops.forEach(({point},i)=>select.add(new Option(point.name,i)))
     current=null
     $('#seat').hidden=phase<2
-    $('#driveTip').textContent=phase<2?'沿街視角 · 此時期隱藏美軍車輛':'W / S 前後　A / D 偏移　空白鍵停車　拖曳環視'
+    $('#driveTip').textContent=phase<2?'沿街視角 · 此時期隱藏美軍車輛':'W / S 前後　A / D 轉向　空白鍵停車　拖曳環視'
   }
   function auto(on){
     automatic=on
     $('#cruise').setAttribute('aria-pressed',on)
     $('#cruise').textContent=on?'暫停巡遊':'自動巡遊'
-    if(on){viewTarget=null;yaw=pitch=0}
+    if(on){manual=viewTarget=null;yaw=pitch=0}
   }
   function brake(){
     held.clear()
@@ -76,6 +93,7 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   function setPhase(value){
     phase=value
     if(active){
+      brake()
       updateRoute()
       viewTarget=null
       render()
@@ -113,6 +131,7 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   }
   function jump(point){
     brake()
+    manual=null
     const p=nearest(point,phase)
     index=p.index
     distance=p.distance
@@ -123,8 +142,12 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     render()
   }
   function orient(){
-    const {position,yaw:heading,slope}=pose(index,distance,lane(index,distance,offset,phase))
-    position.y=Math.max(ground(position.x,position.z),position.y)+.044
+    const carPose=carState()
+    const {x,z,heading}=carPose
+    const position=v(x,roadY(x,z),z)
+    const dx=Math.sin(heading)*1.4,dz=Math.cos(heading)*1.4
+    const slope=Math.atan2(roadY(x-dx,z-dz)-roadY(x+dx,z+dz),2.8)
+    radar(carPose)
     vehicle.position.copy(position)
     vehicle.rotation.set(slope,heading,0,'YXZ')
     const seat=cockpit||phase<2
@@ -158,23 +181,28 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
       camera.lookAt(toward)
     }
     $('#compass svg').style.transform='rotate('+az+'rad)'
+    // Road selection remains a shortcut. In manual mode A/D turns the
+    // chassis across intersections without switching to a scripted path.
     const crossing=index===0?(Math.abs(distance-202)<17?1:Math.abs(distance-408)<17?2:-1):
-      Math.abs(position.x)<16?0:-1
+      index===3&&Math.abs(position.z+2120)<32?4:
+      index===4&&Math.abs(position.z+6860)<23?5:
+      index===3&&Math.abs(position.z+4810)<24?21:
+      (index===1||index===2)&&Math.abs(position.x)<16?0:-1
     $('#turn').hidden=crossing<0
     if(crossing>=0){
-      const next=$('#road').options[crossing].text
-      $('#turn').textContent='轉入'+next
+      $('#turn').textContent='轉入'+$('#road').options[crossing].text
       $('#turn').onclick=()=>{
         brake()
-        distance=crossing===0?(index===1?202:408):crossing===1?373:302
+        distance=crossing===0?(index===1?202:408):crossing===1?373:crossing===2?302:0
         index=crossing
         offset=yaw=pitch=0
-        viewTarget=null
+        manual=viewTarget=null
         updateRoute()
         render()
       }
     }
-    const near=stops.reduce((a,b)=>!a||Math.abs(distance-b.distance)<Math.abs(distance-a.distance)?b:a,null)
+    const nearestStop=stops.reduce((a,b)=>!a||Math.abs(distance-b.distance)<Math.abs(distance-a.distance)?b:a,null)
+    const near=nearestStop&&Math.abs(nearestStop.distance-distance)<180?nearestStop:null
     if(near!==current){
       current=near
       $('#stop').value=near?String(stops.indexOf(near)):''
@@ -189,16 +217,30 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     const go=held.has('KeyW')||held.has('ArrowUp')
     const reverse=held.has('KeyS')||held.has('ArrowDown')
     const steer=+(held.has('KeyD')||held.has('ArrowRight'))- +(held.has('KeyA')||held.has('ArrowLeft'))
-    if(steer)offset=clamp(offset+steer*dt*3.3,-2.3,2.3)
-    const target=automatic?9.5:go?14:reverse?-7:0
+
+    const target=automatic?(index<3?10:routes[index].kind==='homes'?8:16):go?17:reverse?-6:0
     const accel=target===0?12:6
     speed+=clamp(target-speed,-accel*dt,accel*dt)
-    const before=distance
-    distance=clamp(distance+dt*speed,0,routes[index].length)
-    wheels.forEach(w=>w.rotation.x-=(distance-before)/.39)
-    if((speed<0&&distance===0)||(speed>0&&distance===routes[index].length))brake()
+    const travel=dt*speed
+    if(automatic){
+      distance=clamp(distance+travel,0,routes[index].length)
+      if(distance>=routes[index].length){
+        if(index===0){index=3;distance=0;updateRoute()}
+        else brake()
+      }
+    }else if(travel){
+      manual=carState()
+      const count=Math.ceil(Math.abs(travel)/.49)
+      for(let i=0;i<count;i++){
+        manual=driveStep(manual,steer,travel/count)
+        if(manual.blocked){speed=0;break}
+      }
+      distance=manual.distance
+      if(index!==manual.index){index=manual.index;updateRoute()}
+    }
+    wheels.forEach(w=>w.rotation.x-=travel/.39)
     render()
-    if(automatic||speed||held.size)frame=requestAnimationFrame(step)
+    if(automatic||speed||held.has('KeyW')||held.has('KeyS')||held.has('ArrowUp')||held.has('ArrowDown'))frame=requestAnimationFrame(step)
     else last=0
   }
   function start(){
@@ -210,12 +252,13 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     if(!held.size&&!automatic)last=0
     stopTime()
     auto(false)
+    if(viewTarget)yaw=pitch=0
     viewTarget=null
     held.add(code)
     start()
   }
   window.addEventListener('keydown',e=>{
-    if(!active||$('#sources').open||e.target.matches('input[type=search],select'))return
+    if(!active||$('#mapPanel').open||$('#sources').open||e.target.matches('input[type=search],select'))return
     if(!codes.includes(e.code))return
     e.preventDefault()
     if(!e.repeat)press(e.code)
@@ -245,6 +288,7 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   }
   $('#road').onchange=e=>{
     brake()
+    manual=null
     index=Number(e.target.value)
     distance=offset=yaw=pitch=0
     viewTarget=null
@@ -258,6 +302,7 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   }
   $('#distance').oninput=e=>{
     brake()
+    manual=null
     distance=Number(e.target.value)*routes[index].length/1000
     viewTarget=null
     yaw=pitch=0
@@ -268,8 +313,8 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     canvas.setPointerCapture(e.pointerId)
     drag={x:e.clientX,y:e.clientY}
     if(viewTarget){
-      const {position,yaw:h}=pose(index,distance,lane(index,distance,offset,phase))
-      yaw=Math.atan2(position.x-viewTarget.x,position.z-viewTarget.z)-h
+      const {x,z,heading:h}=carState()
+      yaw=Math.atan2(x-viewTarget.x,z-viewTarget.z)-h
       viewTarget=null
     }
   })
@@ -283,5 +328,5 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   canvas.addEventListener('lostpointercapture',()=>{drag=null})
   function forward(){yaw=pitch=0;viewTarget=null;render()}
   $('#ahead').onclick=forward
-  return {get active(){return active},enter,leave,setPhase,jump,orient,brake,forward}
+  return {get active(){return active},enter,leave,setPhase,jump,orient,brake,forward,carState,startAt}
 }

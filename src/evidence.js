@@ -1,6 +1,30 @@
 // References support a specific date or shape. They do not verify the whole model.
 const frus='https://history.state.gov/historicaldocuments/'
 export const sources={
+  photos:{
+    title:'美軍鏡頭裡的街景與海軍販賣部',
+    label:'書院街五丁目的美術史筆記〈駐臺美軍鏡頭下1950-60年代的臺灣〉',
+    url:'https://matters.news/@ecthelion1993/%E9%A7%90%E8%87%BA%E7%BE%8E%E8%BB%8D%E9%8F%A1%E9%A0%AD%E4%B8%8B1950-60%E5%B9%B4%E4%BB%A3%E7%9A%84%E8%87%BA%E7%81%A3-bafyreiavals4w25quexryd62phbmslpwykt3onaudabwch6wml4emeoqma',
+    text:'文中記述 Richard Thompson 於 1959 年拍下城門前的雙十街景，Jack Hornbeck 於 1960 年代拍攝 U.S. Navy Exchange 與店前停車場。這次讀到文章與圖說，未能核看原片。販賣部採長形店面、英文店招和前方停車區，字體與顏色為設計推估。'
+  },
+  housing:{
+    title:'陽明山山仔后的美軍眷舍',
+    label:'北市影像地圖〈山仔后美軍眷區〉',
+    url:'https://github.com/learnresearcher/taipei-image-map/blob/c2852f8def687ee5e50f9610b70619d695961aa8/Subdistrict/Shilin/Yangmingshan-Shilin/山仔后美軍眷區.html',
+    text:'對照現存 C 區住宅的近年照片，重建單層紅磚牆、低斜屋頂、白色分格窗與草坪。天母借用相似房型。房屋位置、棟數和入住年份尚待比對原始圖紙。'
+  },
+  terrain:{
+    title:'臺北盆地與陽明山地勢',
+    label:'SRTM3 雷達高程資料，AllenAI 公開鏡像',
+    url:'https://huggingface.co/datasets/allenai/srtm-global-void-filled',
+    text:'取 2000 年雷達測得的 N24E121、N25E121 兩幅資料，格距約 90 公尺。盆地底部與路廊作過整平。仰德大道的坡度、轉彎及住宅平臺以手工調整。'
+  },
+  aerial:{
+    title:'1944 年美軍航照的查找線索',
+    label:'中央研究院〈臺北市百年歷史地圖〉',
+    url:'https://gissrv4.sinica.edu.tw/gis/taipei.aspx',
+    text:'可對照戰時航照及不同年份的市街圖。這次僅查到航照圖層索引，未取得原始影像。圓山的空間配置依所提供的 1960 年代斜航拍圖回推。'
+  },
   surrender:{
     title:'1945 年 10 月 25 日的受降與接收',
     label:'《美國外交文件》1947 年第七卷，文件 328 編註',
@@ -44,8 +68,12 @@ export const sources={
     text:'參考早期兩層樓的描述及航拍照片中的低矮輪廓。主體採兩層，兩翼的出現時間和外觀為示意。'
   }
 }
-export const years=[['hotel','bridge'],['surrender'],['surrender'],['surrender'],['chase'],['hotel'],['command','maag'],['visit','bridge']]
+export const years=[['aerial','hotel','bridge'],['surrender'],['surrender'],['surrender'],['chase'],['hotel'],['command','maag','housing'],['visit','bridge','photos','housing','terrain']]
 export function referenceFor(name){
+  if(/宿舍|山仔后|長春街/.test(name))return 'housing'
+  if(/海軍販賣/.test(name))return 'photos'
+  if(/公會堂|中山堂/.test(name))return 'surrender'
+  if(/陽明山公園|草山公園/.test(name))return 'terrain'
   if(/明治橋|中山橋/.test(name))return 'bridge'
   if(/神宮|圓山大飯店/.test(name))return 'hotel'
   if(name.startsWith('MAAG'))return 'chase'

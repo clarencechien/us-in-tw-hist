@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {bridge,deck,deckLength,deckStart,pose} from './routes.js'
+import {asphalt} from './materials.js'
 import {random} from './terrain.js'
 
 export function addStreet(root,phase,box,put,map){
@@ -10,21 +11,31 @@ export function addStreet(root,phase,box,put,map){
   const rail=half-.34
   const south=bridge.center-bridge.length/2
   const north=south+bridge.length
-  const pos=[],indices=[]
+  const pos=[],indices=[],uv=[]
   for(let i=0;i<=140;i++){
     const t=i/140,p=deck.getPointAt(t)
     const tangent=deck.getTangentAt(t),right=new T.Vector3(-tangent.z,0,tangent.x).normalize()
     for(const side of [-1,1]){
       const edge=p.clone().addScaledVector(right,side*half)
       pos.push(edge.x,edge.y+.025,edge.z)
+      uv.push(side*half/7,t*deckLength/8)
     }
     if(i)indices.push(i*2-2,i*2-1,i*2,i*2,i*2-1,i*2+1)
   }
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   geometry.setIndex(indices)
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geometry.computeVertexNormals()
-  const surface=new T.Mesh(geometry,new T.MeshLambertMaterial({color:'#77746b',side:T.DoubleSide}))
+  const roadMat=new T.MeshLambertMaterial({map:asphalt(),side:T.DoubleSide})
+  const surface=new T.Mesh(geometry,roadMat)
+  const boulevard=new T.PlaneGeometry(30,434).rotateX(-Math.PI/2)
+  const tex=boulevard.attributes.uv
+  for(let i=0;i<tex.count;i++)tex.setXY(i,tex.getX(i)*30/7,tex.getY(i)*434/8)
+  const road=new T.Mesh(boulevard,roadMat)
+  road.position.set(0,.009,241)
+  road.receiveShadow=true
+  root.add(road)
   surface.receiveShadow=true
   root.add(surface)
   const count=Math.ceil(deckLength/2)
@@ -95,7 +106,8 @@ export function addStreet(root,phase,box,put,map){
   }
   for(let z=37;z<470;z+=3){
     if([50,256,372].some(v=>Math.abs(z-v)<8))continue
-    put('crown',0,.55,z,1.4,.7,1.89,rand()>.45?'#6f873f':'#617b45')
+    put('crown',0,.46,z,1.33,.66,1.89,rand()>.45?'#69803f':'#5c7541')
+    for(const s of [-1,1])put('leafy',s*.54,.24,z,5.8,1.96,1,'#cfdb9e',Math.PI/2)
   }
   // Preserve the access roads through the parking areas.
   map.road([[-401,256],[408,256]],10)
