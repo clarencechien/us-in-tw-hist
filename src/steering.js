@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {addDigits,thumb,wrapRim} from './grasp.js'
 
 const v=(...xyz)=>new T.Vector3(...xyz)
 const hub=v(-.398,1.21,.098)
@@ -21,7 +21,7 @@ export function armPose(side,turn){
   const grip=v(side*.193,0,0).applyQuaternion(rotation).add(hub)
   // Solve to the metacarpals so the wrist follows the forearm instead of
   // pitching backwards with the plane of the steering column.
-  const palm=v(side*.017,-.008,.020).applyQuaternion(rotation).add(grip)
+  const palm=v(side*.014,-.004,.023).applyQuaternion(rotation).add(grip)
   const shoulder=v(-.395+side*.176,1.312,.448)
   const reach=lowerLength+.073
   // Intersect two spheres. The outward, downward pole keeps elbows away
@@ -39,7 +39,7 @@ export function armPose(side,turn){
 
 // Section rings along local Z. Each row describes the offset and two
 // radii. The fourth and fifth columns allow an asymmetric palm or sleeve.
-function loft(rows,segments=12){
+function loft(rows,segments=12,open=false){
   const coords=[],indices=[],uv=[]
   rows.forEach(([z,rx,ry,x=0,y=0],i)=>{
     for(let j=0;j<segments;j++){
@@ -52,7 +52,10 @@ function loft(rows,segments=12){
     }
   })
   const last=coords.length/3-segments
-  for(let j=1;j<segments-1;j++)indices.push(0,j+1,j,last,last+j,last+j+1)
+  for(let j=1;j<segments-1;j++){
+    indices.push(0,j+1,j)
+    if(!open)indices.push(last,last+j,last+j+1)
+  }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(coords,3))
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
@@ -135,42 +138,17 @@ function sleeve(){
     [.196,.077,.076],[.198,.067,.067],[.194,.059,.061]],32),1)
 }
 
-// The fingers turn as a single grip. The palm and wrist are instead one
-// continuous surface with the forearm, without an intersecting wrist cap.
-function fingers(side){
-  const parts=[]
-  function digit(points,r){
-    const line=new T.CatmullRomCurve3(points.map(([x,y,z])=>v(x*side,y,z)))
-    parts.push(new T.TubeGeometry(line,14,r,10,false))
-    for(const p of [line.points[0],line.points.at(-1)]){
-      parts.push(new T.SphereGeometry(r,10,8).translate(...p.toArray()))
-    }
-  }
-  for(let i=0;i<4;i++){
-    const h=.031-i*.020,k=.0015*i
-    digit([[.020,h,.016],[.025-k,h,.003],[.019-k,h,-.015],[.004,h,-.022],[-.013+k,h,-.017]],.0107-.00055*i)
-  }
-  digit([[.011,-.012,.031],[-.006,.011,.025],[-.017,.032,.012],[-.017,.051,.003]],.013)
-  const geometry=mergeGeometries(parts)
-  const {position,uv}=geometry.attributes
-  for(let i=0;i<position.count;i++){
-    const x=position.getX(i)*side,y=position.getY(i),z=position.getZ(i)
-    uv.setXY(i,(437+x*480-z*420)/512,1-(222-y*780)/512)
-  }
-  return geometry
-}
-
 const sections=[
   // From beneath the folded sleeve to the elbow, wrist and knuckles.
   [-.126,.054,.059],[-.093,.053,.052],[-.068,.046,.047],[-.05,.044,.045],[-.035,.044,.045],[-.018,.044,.045],
   [0,.045,.047],[.018,.046,.047],[.035,.046,.048],[.05,.046,.048],[.065,.047,.048],[.092,.045,.045],
   [.128,.04,.041],[.159,.035,.038],[.187,.031,.035],[.214,.027,.033],
-  [.234,.026,.032],[.252,.025,.033],[.269,.029,.037],[.286,.032,.043],
-  [.302,.027,.046],[.315,.024,.047],[.325,.018,.044],[.333,.009,.037]
+  [.234,.026,.032],[.252,.025,.033],[.269,.027,.036],[.282,.027,.039],
+  [.295,.025,.043],[.306,.022,.044],[.316,.017,.044],[.325,.014,.043]
 ]
-const segments=24
-function lowerArm(){
-  const geo=loft(sections,segments)
+const segments=32
+function lowerArm(side){
+  const geo=loft(sections,segments,true)
   const {position,uv}=geo.attributes,colors=[]
   position.setUsage(T.DynamicDrawUsage)
   geo.attributes.normal.setUsage(T.DynamicDrawUsage)
@@ -178,14 +156,17 @@ function lowerArm(){
     const t=(position.getZ(i)+.126)/.459,theta=2*Math.PI*i/segments
     const shade=.48+.49*T.MathUtils.smoothstep(t,.065,.18)
     colors.push(shade,shade,shade)
-    uv.setXY(i,(268+157*t+23*Math.sin(theta)+8*Math.cos(theta))/512,
-      1-(471-241*t+17*Math.cos(theta)+18*Math.sin(theta))/512)
+    const spread=T.MathUtils.smoothstep(t,.8,.99)
+    const at=41*Math.asin(Math.sin(theta))/(Math.PI/2)
+    const u=T.MathUtils.lerp(268+157*t+23*Math.sin(theta)+8*Math.cos(theta),426+at*.55,spread)
+    const v=T.MathUtils.lerp(471-241*t+17*Math.cos(theta)+18*Math.sin(theta),255+at*.23+(.325-position.getZ(i))*490,spread)
+    uv.setXY(i,u/512,1-v/512)
   }
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  return geo
+  return addDigits(geo,side)
 }
 
-function shapeArm(geo,pose){
+function shapeArm(geo,pose,side){
   const {rotation,elbow,shoulder,wrist}=pose
   const upper=elbow.clone().sub(shoulder).normalize()
   const lower=wrist.clone().sub(elbow).normalize()
@@ -193,13 +174,13 @@ function shapeArm(geo,pose){
   const palmAxis=v(1,0,0).applyQuaternion(rotation)
   const normal=v(0,0,1).applyQuaternion(rotation)
   const p=geo.attributes.position
-  const axis=v(),x=v(),y=v(),centre=v(),point=v()
+  const axis=v(),x=v(),y=v(),centre=v(),point=v(),knuckle=v()
   sections.forEach(([d,rx,ry],i)=>{
     // Follow a rounded elbow bend. Parallel transport the elbow's outer
     // axis down the arm and rotate towards the knuckles near the wrist.
     const arc=.069
     const fold=T.MathUtils.clamp((d+arc)/(2*arc),0,1)
-    const spread=T.MathUtils.smoothstep(d,.265,.333)
+    const spread=T.MathUtils.smoothstep(d,.238,.325)
     axis.lerpVectors(upper,lower,fold).normalize()
     x.lerpVectors(bendAxis,palmAxis,T.MathUtils.smoothstep(d,.08,.30)).projectOnPlane(axis).normalize()
     if(spread>0)axis.lerp(point.copy(normal).negate(),spread).normalize()
@@ -208,17 +189,27 @@ function shapeArm(geo,pose){
     centre.copy(elbow)
     if(Math.abs(d)<arc)centre.addScaledVector(upper,-arc*(1-fold)**2).addScaledVector(lower,arc*fold*fold)
     else centre.addScaledVector(d<0?upper:lower,d)
-    if(spread>0){
-      centre.lerp(pose.palm,spread).addScaledVector(normal,(.325-d)*spread)
-    }
     for(let j=0;j<segments;j++){
       const phi=2*Math.PI*j/segments
       point.copy(centre).addScaledVector(x,rx*Math.cos(phi)).addScaledVector(y,ry*Math.sin(phi))
+      if(spread>0){
+        // Flatten the broad knuckle arch into four graded openings. These
+        // same vertices start each finger, so the skin has no wrist stamp.
+        const k=8+Math.asin(Math.sin(phi))*16/Math.PI
+        const h=k<4?-40.5+k*4.5:k<8?-22.5+(k-4)*5:k<12?-2.5+(k-8)*5.5:19.5+(k-12)*5.5
+        const rise=Math.sin(k*Math.PI/4)**2
+        const edge=((k-8)/8)**2
+        const width=Math.sign(Math.cos(phi))*Math.sqrt(Math.max(0,1-edge*edge))*(.9+.1*rise)
+        const back=side*width
+        const depth=20+(.325-d)*810+back*6+1.4*rise
+        wrapRim(knuckle,side,14+back*rx*780,h,depth)
+          .applyQuaternion(rotation).add(pose.grip)
+        point.lerp(knuckle,spread)
+      }
       p.setXYZ(i*segments+j,point.x,point.y,point.z)
     }
   })
-  p.needsUpdate=true
-  geo.computeVertexNormals()
+
 }
 
 export function steeringRig(car,skinMap){
@@ -229,8 +220,7 @@ export function steeringRig(car,skinMap){
     return new T.MeshLambertMaterial({map,emissiveMap:map,emissive:0xffffff,
       emissiveIntensity:fill,color:new T.Color().setScalar(1-fill),side:T.DoubleSide})
   }
-  const skin=material(skinMap,.36)
-  const sleeveSkin=skin.clone()
+  const sleeveSkin=material(skinMap,.3)
   sleeveSkin.vertexColors=true
   const shirt=material(twill(),.18)
   shirt.vertexColors=true
@@ -243,9 +233,12 @@ export function steeringRig(car,skinMap){
   }
   uniform(piece,shirt)
   const upper=sleeve()
-  const sides=[-1,1].map(side=>({
-    side,hand:piece(fingers(side),skin),sleeve:piece(upper,shirt),forearm:piece(lowerArm(),sleeveSkin)
-  }))
+  const sides=[-1,1].map(side=>{
+    const {geometry,update}=lowerArm(side)
+    const forearm=piece(geometry,sleeveSkin)
+    forearm.frustumCulled=false
+    return {side,hand:piece(thumb(side),sleeveSkin),sleeve:piece(upper,shirt),forearm,update}
+  })
   const watch=piece(new T.CylinderGeometry(.036,.036,.023,20).rotateX(Math.PI/2),
     new T.MeshStandardMaterial({color:0x47352b}))
   const dial=new T.Mesh(new T.CylinderGeometry(.018,.019,.008,20),new T.MeshStandardMaterial({color:0x746545}))
@@ -265,14 +258,14 @@ export function steeringRig(car,skinMap){
     if(!visible||previous===angle)return
     previous=angle
     rim.quaternion.setFromAxisAngle(axle,angle)
-    for(const {side,hand,sleeve,forearm} of sides){
+    for(const {side,hand,sleeve,forearm,update} of sides){
       const pose=armPose(side,angle)
       const {rotation,grip,shoulder,elbow,wrist}=pose
       hand.position.copy(grip);hand.quaternion.copy(rotation)
       sleeve.position.copy(shoulder)
       sleeve.quaternion.setFromUnitVectors(up,elbow.clone().sub(shoulder).normalize())
-      shapeArm(forearm.geometry,pose)
-      forearm.frustumCulled=false
+      shapeArm(forearm.geometry,pose,side)
+      update(pose,.56+side*angle*.5)
       if(side===-1){
         watch.position.copy(elbow).lerp(wrist,.84)
         const z=wrist.clone().sub(elbow).normalize()

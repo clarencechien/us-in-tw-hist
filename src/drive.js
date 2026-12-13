@@ -43,7 +43,7 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     car.getObjectByName('driver').visible=visible
     car.getObjectByName('officer').visible=!inside&&visible
     const {face,turn}=portrait
-    face.visible=inside&&visible&&face.material.map.image!=null
+    face.visible=visible&&face.material.map.image!=null
     turn(angle,visible)
     car.getObjectByName('head').visible=visible&&!face.visible
     for(const wheel of wheels.slice(2)){
