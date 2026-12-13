@@ -71,4 +71,14 @@ npm run build
 
 ## 更新 GitHub Pages
 
-在根目錄執行 `npm run pages`，測試通過後會建置並更新 `docs/index.html`。將變更與建置結果一起提交到 `main`。GitHub Pages 使用 `main` 的 `/docs`，以 `.nojekyll` 直接提供靜態網頁。所有模型和程式碼都已內嵌。
+原始碼與建置快照在 `main`，公開網站由 `gh-pages` 分支根目錄提供。兩個分支的追蹤內容不同。先在專案根目錄執行 `npm run pages`，測試通過後會建置並更新 `docs/index.html`。檢查結果，將程式變更與 `docs` 一起提交到 `main`，推送後再發布該次提交的靜態檔案。
+
+```sh
+git fetch origin main gh-pages
+git diff --exit-code origin/main -- docs
+tree=$(git rev-parse origin/main:docs)
+release=$(git commit-tree "$tree" -p origin/gh-pages -m "Publish $(git rev-parse --short origin/main)")
+git push origin "$release:refs/heads/gh-pages"
+```
+
+以上發布步驟保留既有網站分支歷史。`docs/.nojekyll` 讓 GitHub Pages 直接提供靜態網頁，模型和程式碼都已內嵌。可在 [Actions](https://github.com/clarencechien/us-in-tw-hist/actions) 查看建置與部署結果。
