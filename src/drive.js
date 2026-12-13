@@ -222,12 +222,15 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     const bob=(Math.sin(d*1.6)*.004+Math.sin(d*.44)*.009)*motion
     // Front right officer's seat. A short glance towards the driver settles
     // on the road. The wheel and the chauffeur stay on the left.
-    const glance=seat&&!reduced&&!state.yaw?.49*(1-T.MathUtils.smoothstep(state.time,0,4)):0
+    // The passenger sees a narrower horizontal field on a portrait screen.
+    // Frame the shoulders and wheel together before looking down the road.
+    const lookLeft=T.MathUtils.lerp(1.125,.59,T.MathUtils.smoothstep(w/h,.54,1.48))
+    const glance=seat&&!reduced&&!state.yaw?1-T.MathUtils.smoothstep(state.time,0,4):0
     const turnView=seat&&!reduced&&!state.yaw?
       T.MathUtils.smoothstep(state.time,145,148)*(1-T.MathUtils.smoothstep(state.time,152,155)):0
-    const gaze=heading+state.yaw+swing+glance+turnView*(w<760?.85:.55)+(seat?.055:0)
+    const gaze=heading+state.yaw+swing+lookLeft*(glance+turnView)+(seat?.055:0)
     const direction=v(-Math.sin(gaze),0,-Math.cos(gaze))
-    const angle=state.pitch+slope+(seat?-.073:-.16)-turnView*.093
+    const angle=state.pitch+slope+(seat?-.073:-.16)-turnView*.115-glance*.065
     const eye=seat?v(.37,1.57+bob,.548):v(0,2.55+bob,w<760?7.9:6.7)
     camera.position.copy(eye.applyQuaternion(vehicle.quaternion)).add(vehicle.position)
     const target=camera.position.clone().addScaledVector(direction,36)
@@ -250,6 +253,23 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     controls.target.copy(target)
     const look=camera.getWorldDirection(v())
     $('#compass svg').style.transform='rotate('+Math.atan2(-look.x,-look.z)+'rad)'
+  }
+  // Reserve the projected cap-to-collar area for the passenger view.
+  // Use the actual camera projection, including its mobile view offset.
+  function driverBounds(width,height){
+    const face=portrait?.face
+    if(!vehicle.visible||!face?.visible)return
+    if(!face.geometry.boundingBox)face.geometry.computeBoundingBox()
+    const {min,max}=face.geometry.boundingBox
+    const p=v(),area={l:Infinity,r:-Infinity,t:Infinity,b:-Infinity}
+    for(const x of [min.x,max.x])for(const y of [min.y,max.y])for(const z of [min.z,max.z]){
+      p.set(x,y,z).applyMatrix4(face.matrixWorld).project(camera)
+      if(Math.abs(p.z)>1)continue
+      const u=(p.x+1)*width/2,screenY=(1-p.y)*height/2
+      area.l=Math.min(area.l,u);area.r=Math.max(area.r,u)
+      area.t=Math.min(area.t,screenY);area.b=Math.max(area.b,screenY)
+    }
+    if(area.r>=0&&area.l<=width&&area.b>=0&&area.t<=height)return area
   }
   function wrap(){passing(null);vehicle.visible=false;camera.clearViewOffset()}
   function orient(){
@@ -450,5 +470,5 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   canvas.addEventListener('lostpointercapture',()=>{drag=null})
   function forward(){yaw=pitch=0;viewTarget=null;render()}
   $('#ahead').onclick=forward
-  return {get active(){return active},get time(){return streetTime},ready,takeWheel,press,shoot,wrap,enter,leave,setPhase,jump,orient,brake,forward,carState,startAt}
+  return {get active(){return active},get time(){return streetTime},ready,takeWheel,press,shoot,driverBounds,wrap,enter,leave,setPhase,jump,orient,brake,forward,carState,startAt}
 }

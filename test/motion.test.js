@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Vector3} from 'three'
+import {Group,Vector3,DynamicDrawUsage} from 'three'
 import {flightPose,orbit,duration,captions} from '../src/flight.js'
 import {tripFrame,liftTime} from '../src/trip.js'
 import {ground} from '../src/terrain.js'
 import {walkCycle,legPose,sidewalkCrowd} from '../src/walk.js'
-import {armPose,armLength,lowerLength,columnAngle} from '../src/steering.js'
+import {armPose,armLength,lowerLength,columnAngle,steeringRig} from '../src/steering.js'
 
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} differs from ${b}`)
 test('hands stay on the steering rim with fixed arm lengths on both locks',()=>{
@@ -14,11 +14,13 @@ test('hands stay on the steering rim with fixed arm lengths on both locks',()=>{
     const grip0=armPose(side,0).grip
     for(let i=-81;i<=81;i++){
       const angle=i/100
-      const {grip,wrist,elbow,shoulder}=armPose(side,angle)
+      const {grip,wrist,elbow,shoulder,palm}=armPose(side,angle)
       close(grip.distanceTo(hub),.193)
       close(grip.distanceTo(grip0),2*.193*Math.abs(Math.sin(angle/2)))
       close(elbow.distanceTo(shoulder),armLength)
       close(elbow.distanceTo(wrist),lowerLength)
+      close(wrist.distanceTo(palm),.073)
+      close(elbow.distanceTo(palm),lowerLength+.073)
       assert.ok(elbow.y<shoulder.y)
     }
   }
@@ -26,6 +28,41 @@ test('hands stay on the steering rim with fixed arm lengths on both locks',()=>{
   assert.ok(tripFrame(215).steering<-.6)
   close(tripFrame(liftTime).steering,0)
   close(columnAngle(.03,5),columnAngle(.03-2*Math.PI,5))
+})
+
+test('both arm surfaces move continuously and are restored on rewind',()=>{
+  const car=new Group(),rim=new Group()
+  rim.name='rim'
+  car.add(rim)
+  const turn=steeringRig(car,null)
+  const arms=[]
+  car.traverse(part=>{
+    if(part.geometry?.attributes.position.usage===DynamicDrawUsage)arms.push(part)
+  })
+  assert.equal(arms.length,2)
+  function snapshot(angle){
+    turn(angle,true)
+    return arms.map(({geometry})=>{
+      const {position,normal}=geometry.attributes
+      assert.ok(position.array.every(Number.isFinite)&&normal.array.every(Number.isFinite))
+      return position.array.slice()
+    })
+  }
+  const start=snapshot(-.81)
+  let prev=start
+  for(let i=-80;i<=81;i++){
+    const next=snapshot(i/100)
+    next.forEach((points,k)=>{
+      let change=0
+      for(let j=0;j<points.length;j++)change=Math.max(change,Math.abs(points[j]-prev[k][j]))
+      assert.ok(change>0&&change<.008,'no vertex should jump when steering slowly')
+    })
+    prev=next
+  }
+  turn(0,false)
+  assert.ok(arms.every(arm=>!arm.parent.visible))
+  assert.deepEqual(snapshot(-.81),start)
+  assert.ok(arms.every(arm=>arm.parent.visible))
 })
 
 test('a planted shoe stays put, lifts on the swing and turns at the end of a walk',()=>{

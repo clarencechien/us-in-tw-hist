@@ -40,6 +40,19 @@ async function check(browser){
   await click('#film')
   await shot('color')
   await click('#film')
+  async function shoulder(time,name){
+    await seek(time)
+    const area=await page.locator('#viewport canvas').boundingBox()
+    const x=area.x+area.width*.68,y=area.y+area.height*.47
+    await page.mouse.move(x,y)
+    await page.mouse.down()
+    await page.mouse.move(x-233,y-45)
+    await shot(name)
+    await page.mouse.up()
+  }
+  await shoulder(5,'driver')
+  await shoulder(150,'driver-left')
+  await shoulder(215,'driver-right')
   await seek(4.2)
   await click('#filmSeat')
   await shot('traffic')

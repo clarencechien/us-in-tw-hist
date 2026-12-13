@@ -168,8 +168,10 @@ skin='bb8762'
 x0=-.395
 hair='332b24'
 shirt='52563b'
-roundpart((x0,-.414,1.105),(.213,.147,.309),shirt)
-roundpart((x0,-.408,1.3),(.218,.143,.088),shirt)
+# The shirt, collar and armholes share the driver's runtime rig in steering.js.
+roundpart((x0,-.415,.863),(.195,.152,.096),drab)
+roundpart((x0,-.415,.928),(.19,.15,.034),'40382b')
+block((x0,-.27,.927),(.051,.014,.032),metal,.004)
 group='head'
 rod((x0,-.421,1.33),(x0,-.398,1.536),.076,skin,24)
 roundpart((x0,-.433,1.403),(.127,.096,.048),drab)

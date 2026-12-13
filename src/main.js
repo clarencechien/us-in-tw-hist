@@ -398,6 +398,7 @@ function drawLabels(){
     const rect=$('#minimap').getBoundingClientRect()
     taken.push({l:rect.left,t:rect.top-top,r:rect.right,b:rect.bottom-top})
   }
+  const driver=street&&ride.driverBounds(width,height)
   const featuredPoint=selection||featured
   const survey=movie.active&&movie.state.lift>=1&&controls.target.length()>640
   const order=featuredPoint?[...labels].sort((a,b)=>(b.point===featuredPoint)-(a.point===featuredPoint)):labels
@@ -419,6 +420,7 @@ function drawLabels(){
     for(const stem of options){
       const leftLimit=width<760?6:10
       const l=Math.max(leftLimit,Math.min(x-w/2,width-w-leftLimit)),t=y-(plain?h/2:h+stem),r=l+w,b=t+h
+      if(driver&&l<driver.r+6&&r>driver.l-6&&t<driver.b+6&&y>driver.t-6)continue
       if(Math.abs(l+w/2-x)>w*.38||t<10||b>maxY||taken.some(q=>l<q.r+10 && r>q.l-10 && t<q.b+9 && b>q.t-9))continue
       taken.push({l,t,r,b:plain?b:y})
       el.style.left=(l+w/2)+'px'

@@ -63,21 +63,37 @@ export function patina(car,render){
   print.colorSpace=T.SRGBColorSpace
   // Fit the shirt and collar around the seat-side shoulder. Keep the neck
   // attached as the sleeve flexes in front of it.
-  const bust=new T.PlaneGeometry(.432,.464,22,20)
-  const points=bust.attributes.position
+  const bust=new T.PlaneGeometry(.344,.374,36,36)
+  const points=bust.attributes.position,shade=[]
   for(let i=0;i<points.count;i++){
     const y=points.getY(i),x=points.getX(i)
-    const collar=1-T.MathUtils.smoothstep(y,-.205,-.105)
-    points.setZ(i,collar*(.072-.27*Math.abs(x))-.012*(x/.2)**2)
+    // The bottom edge sits inside the uniform. Bring the collar forward
+    // over the neck, then tuck both corners under the shoulder yoke.
+    const collar=1-T.MathUtils.smoothstep(y,-.152,-.07)
+    const tuck=1-T.MathUtils.smoothstep(y,-.171,-.116)
+    const edge=T.MathUtils.smoothstep(Math.abs(x),.068,.158)
+    points.setX(i,x*(1-.48*T.MathUtils.smoothstep(-y,.078,.155)))
+    points.setZ(i,.017*collar-.018*edge-.081*tuck-.016*(x/.17)**2)
+    const light=1-.26*collar-.46*tuck
+    shade.push(light,light,light)
   }
-  const face=new T.Mesh(bust,new T.MeshBasicMaterial({map:print,alphaTest:.46}))
+  bust.setAttribute('color',new T.Float32BufferAttribute(shade,3))
+  const face=new T.Mesh(bust,new T.MeshBasicMaterial({map:print,alphaTest:.46,vertexColors:true}))
+  bust.translate(0,.142,0)
   face.rotation.y=Math.PI/2
-  face.position.set(-.307,1.528,.401)
+  face.position.set(-.303,1.396,.415)
   face.visible=false
   car.add(face)
   const skin=new T.TextureLoader().load(grip,render)
   skin.colorSpace=T.SRGBColorSpace
-  return {face,turn:steeringRig(car,skin,print)}
+  const steer=steeringRig(car,skin)
+  return {face,turn(angle,visible){
+    steer(angle,visible)
+    // Look into the bend around the base of the neck. Ignore small
+    // steering corrections on straight roads.
+    const lean=Math.sign(angle)*T.MathUtils.smoothstep(Math.abs(angle),.105,.74)
+    face.rotation.set(-.022*lean,Math.PI/2+.16*lean,-.032*Math.abs(lean),'YXZ')
+  }}
 }
 
 function instruments(car){
