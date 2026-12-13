@@ -1,5 +1,6 @@
 import {baseRegion,neighbourhoods} from './city.js'
-import {bindAtlas} from './atlas.js'
+import {createPlayer} from './player.js'
+import {bindAtlas,drawRoute} from './atlas.js'
 import {film} from './film.js'
 import {sources,years,referenceFor} from './evidence.js'
 import {driveMode} from './drive.js'
@@ -11,6 +12,8 @@ import { timeline,ticks,visiblePlaces } from './history.js'
 
 const $=q=>document.querySelector(q)
 const icons={
+  route:'M7 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM21 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM7 6h10a3 3 0 1 1 0 6H7a3 3 0 1 0 0 6h10',
+  clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 2',
   film:'M3 4h18v16H3zM7 4v16m10-16v16M3 8h4m-4 4h4m-4 4h4m10-8h4m-4 4h4m-4 4h4M7 12h10',
   car:'M3 16v-5l2-6h14l2 6v5H3ZM3 11h18M6 16v3H3v-3M18 16v3h3v-3M6 13.6h2M16 13.6h2',
   cube:'M12 2 2 7.5v10L12 23l10-5.5v-10L12 2ZM2 7.5l10 5.4 10-5.4M12 13v10M7 5l10 5.3',
@@ -95,7 +98,7 @@ controls.screenSpacePanning=false
 controls.rotateSpeed=.55
 controls.panSpeed=.65
 controls.zoomSpeed=.86
-let width,height,current=-1,phase=-1,model,labels=[],selection=null,interval,flight,scheduled
+let width,height,current=-1,phase=-1,model,labels=[],selection=null,flight,scheduled,shotStart,featured
 const ride=driveMode({scene,camera,controls,render:requestDraw,stopTime:pause,close:closePanels,resetSize:resize})
 film()
 const base=baseRegion()
@@ -116,7 +119,7 @@ function drawWorld(){
     sun.shadow.camera.updateProjectionMatrix()
     renderer.shadowMap.needsUpdate=true
   }
-  const limit=ride.active?1650:Math.max(3000,height*2.6)
+  const limit=ride.active?1650:Math.max(draft?1750:3000,height*2.6)
   scene.fog.density=ride.active?(anchor.y>130?.00172:.00126):Math.min(.00056,1.45/Math.max(height,1))
   sky.scale.setScalar(Math.max(1,(height+3900)/5100))
   sky.position.copy(camera.position)
@@ -134,11 +137,76 @@ function drawWorld(){
   }
   renderer.render(scene,camera)
 }
+// On slow devices cut rendering cost during the flight only. Pausing returns
+// to a full-resolution still with the same camera and shadow map.
+let draft=false,slowFrames=0,stalls=0
+function finishMotion(){
+  if(!draft)return
+  draft=false
+  sun.castShadow=true
+  renderer.shadowMap.needsUpdate=true
+  resize()
+}
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const player=createPlayer({
+  icon,getPhase:()=>phase,getTime:()=>current,setTime,drawRoute,finishMotion,
+  prepare(){
+    cancelAnimationFrame(flight)
+    closePanels()
+    ride.leave()
+  },
+  beginShot(point,progress=0){
+    cancelAnimationFrame(scheduled)
+    scheduled=null
+    const from=controls.target.clone()
+    const span=Math.hypot(point.x-from.x,point.z-from.z)
+    shotStart={from,eye:camera.position.clone(),span,progress}
+    featured=labels.find(label=>label.point.name===point.name)?.point
+  },
+  frame(point,progress,delta=0){
+    // If even the lower resolution takes over a second per frame, switch
+    // to one composed view per stop so playback controls remain usable.
+    if(draft&&delta>1000)stalls++
+    const still=reduced.matches||stalls>=2
+    if(still&&shotStart.settled)return
+    shotStart.settled=still
+    const moving=player.playing&&!still
+    if(moving&&delta>100)slowFrames++
+    if(moving&&slowFrames>=2&&!draft){
+      draft=true
+      renderer.setPixelRatio(Math.min(devicePixelRatio,.82,860/width))
+      sun.castShadow=false
+    }
+    const {from,eye,span,progress:start}=shotStart
+    const p=still?1:progress
+    const t=still?1:T.MathUtils.clamp((p-start)/Math.min(.35,1-start||1),0,1)
+    const blend=t*t*(3-2*t)
+    const angle=point.angle+(still ? .28 : p*.67)
+    const r=point.range*(width<760?1.42:1)*(1.2-.36*p)
+    const focus=new T.Vector3(point.x,ground(point.x,point.z),point.z)
+    const end=focus.clone().add(new T.Vector3(Math.sin(angle)*r,r*(.64-.16*p),Math.cos(angle)*r))
+    controls.target.lerpVectors(from,focus,blend)
+    camera.position.lerpVectors(eye,end,blend)
+    camera.position.y+=Math.sin(Math.PI*blend)*Math.min(1350,span*.26)
+    // Clear the rising terrain on the approach to Yangmingshan.
+    camera.position.y=Math.max(camera.position.y,ground(camera.position.x,camera.position.z)+45)
+    // The shot clock already runs in an animation frame. Project labels and
+    // render now so a new caption never leads the camera by an extra frame.
+    if(player.playing){
+      cancelAnimationFrame(scheduled)
+      drawFrame()
+    }else requestDraw()
+  },
+  resetShot(){featured=null;requestDraw()}
+})
+function pause(){player.interrupt()}
 bindAtlas({
+  player,
   getPhase:()=>phase,getCar:()=>ride.active?ride.carState():null,
   pause(){pause();ride.brake();closePanels();cancelAnimationFrame(flight)},
   fly(x,z){
     ride.leave()
+    player.nearby(x,z)
     const y=ground(x,z)
     move(new T.Vector3(x+78,y+255,z+520),new T.Vector3(x,y,z+77),false)
   },
@@ -155,7 +223,7 @@ function resize(){
   camera.aspect=width/height
   camera.fov=width<760?49:40
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
+  renderer.setPixelRatio(draft?Math.min(devicePixelRatio,.82,860/width):Math.min(devicePixelRatio,1.6))
   renderer.setSize(width,height)
   measureLabels()
   requestDraw()
@@ -165,6 +233,7 @@ function home(){
   return [new T.Vector3(mobile?9:24,mobile?355:302,mobile?1080:790),new T.Vector3(0,0,mobile?195:92)]
 }
 function move(end,look,animate=true){
+  pause()
   const start=camera.position.clone(),focus=controls.target.clone(),time=performance.now()
   cancelAnimationFrame(flight)
   const duration=animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches?700:0
@@ -179,31 +248,34 @@ function move(end,look,animate=true){
   }
   update(time)
 }
-controls.addEventListener('start',()=>cancelAnimationFrame(flight))
+controls.addEventListener('start',()=>{pause();cancelAnimationFrame(flight)})
 controls.addEventListener('change',requestDraw)
 window.addEventListener('resize',resize)
 function requestDraw(){
-  if(!scheduled)scheduled=requestAnimationFrame(()=>{
-    scheduled=null
-    if(ride.active){
-      ride.orient()
-      drawWorld()
-      drawLabels()
-      return
-    }
-    controls.target.y=ground(controls.target.x,controls.target.z)
-    const before=controls.target.clone()
-    controls.target.clamp(new T.Vector3(-7180,0,-14800),new T.Vector3(14400,1300,13000))
-    camera.position.add(controls.target.clone().sub(before))
-    camera.position.y=Math.max(ground(camera.position.x,camera.position.z)+20,camera.position.y)
-    camera.lookAt(controls.target)
+  if(!scheduled)scheduled=requestAnimationFrame(drawFrame)
+}
+function drawFrame(){
+  scheduled=null
+  if(ride.active){
+    ride.orient()
     drawWorld()
-    $('#compass svg').style.transform='rotate('+controls.getAzimuthalAngle()+'rad)'
-    const top=controls.getPolarAngle()<.16
-    $('#top').setAttribute('aria-pressed',top)
-    $('#perspective').setAttribute('aria-pressed',!top)
     drawLabels()
-  })
+    return
+  }
+  controls.target.y=ground(controls.target.x,controls.target.z)
+  const before=controls.target.clone()
+  controls.target.clamp(new T.Vector3(-7180,0,-14800),new T.Vector3(14400,1300,13000))
+  camera.position.add(controls.target.clone().sub(before))
+  camera.position.y=Math.max(ground(camera.position.x,camera.position.z)+20,camera.position.y)
+  camera.lookAt(controls.target)
+  drawWorld()
+  // A tour changes the camera directly, outside OrbitControls' own updates.
+  const offset=camera.position.clone().sub(controls.target)
+  $('#compass svg').style.transform='rotate('+Math.atan2(offset.x,offset.z)+'rad)'
+  const top=offset.angleTo(camera.up)<.16
+  $('#top').setAttribute('aria-pressed',top)
+  $('#perspective').setAttribute('aria-pressed',!top)
+  drawLabels()
 }
 function zoom(factor){
   const d=camera.position.clone().sub(controls.target)
@@ -212,10 +284,11 @@ function zoom(factor){
 $('#plus').onclick=()=>zoom(.7)
 $('#minus').onclick=()=>zoom(1.45)
 $('#drive').onclick=()=>{
-  if(ride.active){aerial(false)}
+  if(ride.active){aerial(false);player.showCity(controls.target)}
   else{
     cancelAnimationFrame(flight)
     const {x,z}=controls.target
+    player.history()
     ride.enter(phase)
     if(Math.hypot(x,z)>600)ride.startAt(x,z)
     else if(Math.hypot(ride.carState().x,ride.carState().z)>600)ride.startAt(0,356)
@@ -232,7 +305,7 @@ function aerial(vertical){
   const offset=vertical?new T.Vector3(0,width<760?1350:1580,2):new T.Vector3(24,284,615)
   move(focus.clone().add(offset),focus,animate)
 }
-$('#home').onclick=()=>{const animate=!ride.active;ride.leave();closePanels();move(...home(),animate)}
+$('#home').onclick=()=>{player.nearby(0,145);const animate=!ride.active;ride.leave();closePanels();move(...home(),animate)}
 $('#perspective').onclick=()=>aerial(false)
 $('#top').onclick=()=>aerial(true)
 $('#compass').onclick=()=>{
@@ -273,7 +346,7 @@ function measureLabels(){
 }
 function drawLabels(){
   if($('#markers').hidden)return
-  const maxY=panel.offsetTop-(ride.active?84:23)
+  const maxY=panel.offsetTop-(ride.active?143:56)
   const tools=$('.camera').getBoundingClientRect(),top=viewport.getBoundingClientRect().top
   const taken=[{l:0,t:0,r:width<760?300:433,b:ride.active?156:width<760?66:82},{l:width-125,t:0,r:width,b:104},
     {l:tools.left,t:tools.top-top,r:width,b:tools.bottom-top}]
@@ -281,7 +354,8 @@ function drawLabels(){
     const rect=$('#minimap').getBoundingClientRect()
     taken.push({l:rect.left,t:rect.top-top,r:rect.right,b:rect.bottom-top})
   }
-  const order=selection?[...labels].sort((a,b)=>(b.point===selection)-(a.point===selection)):labels
+  const featuredPoint=selection||featured
+  const order=featuredPoint?[...labels].sort((a,b)=>(b.point===featuredPoint)-(a.point===featuredPoint)):labels
   for(const {el,point,position,w,h} of order){
     const pos=position.clone().project(camera)
     const x=Math.round((pos.x+1)*width/2),y=Math.round((1-pos.y)*height/2)
@@ -294,7 +368,7 @@ function drawLabels(){
     if(!w)continue
 
     const options=plain?[0]:width<760?[16,45]:[22,54,85]
-    el.classList.toggle('active',selection===point)
+    el.classList.toggle('active',featuredPoint===point)
     let placed=false
     for(const stem of options){
       const leftLimit=width<760?6:10
@@ -344,6 +418,7 @@ function focus(point){
   showNames(true)
   if(ride.active)return ride.jump(point)
   const {x,z}=point
+  player.nearby(x,z)
   const y=ground(x,z)
   const target=new T.Vector3(x,y,z+(point.height?12:50))
   move(new T.Vector3(x+68,y+(point.height?211:156),z+306),target,!point.regional)
@@ -408,19 +483,13 @@ function showSources(keys){
 $('#about').onclick=()=>showSources(years[current])
 $('#sources button').onclick=()=>$('#sources').close()
 
-function pause(){
-  clearInterval(interval)
-  interval=null
-  $('#play').innerHTML=icon('play')
-  $('#play').setAttribute('aria-label','播放時間軸')
-}
 const nodes=ticks.map((label,i)=>{
   const el=document.createElement('button')
   el.className='tick'
   el.style.left=100*i/(ticks.length-1)+'%'
   el.innerHTML='<span>'+label+'</span>'
   el.setAttribute('aria-label',label+' '+timeline[i][2])
-  el.onclick=()=>{pause();setTime(i)}
+  el.onclick=()=>player.selectTime(i)
   $('#ticks').append(el)
   return el
 })
@@ -431,10 +500,8 @@ function setTime(i){
   const [year,month,heading,story,stage]=timeline[i]
   $('#year').textContent=year
   $('#month').textContent=month
-  $('.story h2').textContent=heading
-  $('.story p').textContent=story
-  $('#prev').disabled=i===0
-  $('#next').disabled=i===timeline.length-1
+  $('#eventName').textContent=heading
+  $('#eventStory').textContent=story
   nodes.forEach((node,n)=>{
     node.classList.toggle('past',n<i)
     node.setAttribute('aria-current',i===n)
@@ -458,31 +525,24 @@ function setTime(i){
     measureLabels()
   }
   requestDraw()
-}
-$('#prev').onclick=()=>{pause();setTime(current-1)}
-$('#next').onclick=()=>{pause();setTime(current+1)}
-$('#play').onclick=()=>{
-  if(interval)return pause()
-  if(current===timeline.length-1)setTime(0)
-  $('#play').innerHTML=icon('pause')
-  $('#play').setAttribute('aria-label','暫停時間軸')
-  interval=setInterval(()=>{
-    setTime(current+1)
-    if(current===timeline.length-1)pause()
-  },5200)
+  player.refreshStops()
 }
 document.addEventListener('keydown',e=>{
   if($('#sources').open||$('#mapPanel').open)return
   if(e.key==='Escape'){
+    player.pause()
     if(drawer.hidden && detail.hidden && ride.active)$('#drive').click()
     else closePanels()
   }
-  if(ride.active)return
-  if(e.target.tagName==='INPUT')return
+  if(ride.active||e.target.matches('input,select,textarea'))return
+  if(e.code==='Space'&&!e.target.closest('button,a')){
+    e.preventDefault()
+    if(!e.repeat)player.toggle()
+  }
   if(e.key==='ArrowLeft')$('#prev').click()
   if(e.key==='ArrowRight')$('#next').click()
 })
 resize()
-move(...home(),false)
 setTime(timeline.length-1)
+move(...home(),false)
 $('#loading').hidden=true

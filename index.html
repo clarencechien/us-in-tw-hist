@@ -16,7 +16,7 @@
   </svg>
   <h1>臺北時光地圖</h1><span class="english">TAIPEI TIME ATLAS</span>
   <nav>
-    <button id="atlas" data-icon="map" aria-label="全市導覽">全市導覽</button>
+    <button id="atlas" data-icon="map" aria-label="全市導覽地圖">導覽地圖</button>
     <button id="film" data-icon="film" aria-pressed="true" aria-label="底片效果">底片</button>
     <button id="index" data-icon="list">地點索引</button>
     <button id="labels" role="switch" aria-checked="true">地名標示<i></i></button>
@@ -70,19 +70,36 @@
     <button id="home" data-icon="locate" aria-label="重設視角" title="重設視角"></button>
     <button id="fullscreen" data-icon="expand" aria-label="全螢幕" title="全螢幕"></button>
   </div>
-  <div id="hint" data-icon="mouse">拖曳旋轉　·　滾輪縮放　·　點選地名</div>
+  <div id="hint" data-icon="mouse">拖曳旋轉　·　空白鍵播放或暫停</div>
   <div id="accuracy">歷史情境重建 · 非實拍</div>
-  <section id="timeline" aria-label="歷史時間軸">
+  <section id="timeline" aria-label="導覽播放器" data-mode="city">
+    <div class="modes" role="group" aria-label="播放內容">
+      <button id="cityMode" aria-pressed="true" data-icon="route">全市導覽</button>
+      <button id="timeMode" aria-pressed="false" data-icon="clock">歷史時間軸 <span id="period"></span></button>
+    </div>
     <div class="event">
+      <button id="miniRoute" aria-label="開啟導覽地圖與站點清單" title="查看全線">
+        <canvas width="320" height="220"></canvas><span data-icon="expand"></span>
+      </button>
       <div class="date"><strong id="year"></strong><span id="month"></span></div>
-      <div class="story" aria-live="polite"><h2></h2><p></p></div>
-      <div class="player">
-        <button id="prev" data-icon="prev" aria-label="上一個年代" title="上一個年代"></button>
-        <button id="play" data-icon="play" aria-label="播放時間軸" title="從當前節點播放，到末端則從頭播放"></button>
-        <button id="next" data-icon="next" aria-label="下一個年代" title="下一個年代"></button>
+      <div class="story" aria-live="polite" aria-atomic="true">
+        <div class="kicker"><span id="ordinal"></span><span id="where"></span></div>
+        <h2 id="stopName"></h2><p id="stopStory"></p>
+        <h2 id="eventName"></h2><p id="eventStory"></p>
+      </div>
+      <div class="transport">
+        <div class="player">
+          <button id="prev" data-icon="prev" aria-label="上一站"></button>
+          <button id="play" data-icon="play">播放導覽</button>
+          <button id="next" data-icon="next" aria-label="下一站"></button>
+          <button id="rate" aria-label="播放速度，現在 1 倍" title="切換播放速度">1×</button>
+        </div>
+        <div class="upcoming"><span id="playState" role="status"></span><span id="counter"></span><span id="upNext"></span></div>
       </div>
     </div>
+    <div id="segments" role="group" aria-label="選擇導覽站點"></div>
     <div id="ticks"></div>
+    <div id="timeProgress"></div>
   </section>
   <aside id="drawer" hidden>
     <div class="panelhead"><h2>地點索引</h2><button data-icon="close" aria-label="關閉"></button></div>
@@ -93,19 +110,28 @@
     <div class="panelhead"><h2></h2><button data-icon="close" aria-label="關閉"></button></div>
     <p></p><div id="confidence"></div><button id="cite" data-icon="book">相關史料</button><button id="focus" data-icon="locate">移至此處</button>
   </aside>
-  <dialog id="mapPanel">
-    <div class="panelhead"><h2>臺北全市導覽</h2><button data-icon="close" aria-label="關閉"></button></div>
+  <dialog id="mapPanel" aria-labelledby="atlasTitle">
+    <div class="panelhead"><h2 id="atlasTitle">全市導覽地圖</h2><span id="mapPeriod"></span><button data-icon="close" aria-label="關閉"></button></div>
     <div class="mapGrid">
-      <div id="cityMap"><canvas width="920" height="1100"></canvas></div>
+      <div id="cityMap">
+        <canvas width="920" height="1100" aria-label="點選站點或路段"></canvas>
+        <div class="legend"><i></i>航拍順序 <i></i>行車道路</div>
+      </div>
       <div class="mapInfo">
-        <h3>前往地點</h3>
-        <select id="destination" aria-label="選擇目的地"></select>
-        <p id="district"></p>
-        <button id="fly" data-icon="cube">航拍此地</button>
-        <button id="arrive" data-icon="car">從這裡開車</button>
-        <p class="mapNote">點選地圖可前往最近的路段。37 條示意路線串起現今臺北 12 區的代表地點。地形參照 SRTM，未逐街測繪。</p>
+        <div class="routeHead"><h3>環遊臺北</h3><span id="tourTotal"></span></div>
+        <div id="itinerary" role="group" aria-label="導覽站點"></div>
+        <div class="selection">
+          <select id="destination" aria-label="選擇目的地"></select>
+          <p id="district"></p>
+          <button id="startTour" data-icon="play">從這站播放</button>
+          <div class="mapActions">
+            <button id="fly" data-icon="cube">航拍此地</button>
+            <button id="arrive" data-icon="car">從這裡開車</button>
+          </div>
+        </div>
       </div>
     </div>
+    <p class="mapNote">點選站點或道路可更換起點。37 條示意路線涵蓋現今臺北 12 區的代表地點，未逐街測繪。</p>
   </dialog>
   <dialog id="sources">
     <div class="panelhead"><h2>史料與重建說明</h2><button data-icon="close" aria-label="關閉"></button></div>
