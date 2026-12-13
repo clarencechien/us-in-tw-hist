@@ -1,17 +1,21 @@
 import * as T from 'three'
-import {deck,deckLength,pose} from './routes.js'
+import {bridge,deck,deckLength,deckStart,pose} from './routes.js'
 import {random} from './terrain.js'
 
 export function addStreet(root,phase,box,put,map){
   const rand=random(1430)
   const curb='#c9bc9d',metal='#4f5550'
   // A continuous ribbon replaces the three disconnected slabs in the first model.
+  const half=bridge.road/2+bridge.walk
+  const rail=half-.34
+  const south=bridge.center-bridge.length/2
+  const north=south+bridge.length
   const pos=[],indices=[]
   for(let i=0;i<=140;i++){
     const t=i/140,p=deck.getPointAt(t)
     const tangent=deck.getTangentAt(t),right=new T.Vector3(-tangent.z,0,tangent.x).normalize()
     for(const side of [-1,1]){
-      const edge=p.clone().addScaledVector(right,side*9.5)
+      const edge=p.clone().addScaledVector(right,side*half)
       pos.push(edge.x,edge.y+.025,edge.z)
     }
     if(i)indices.push(i*2-2,i*2-1,i*2,i*2,i*2-1,i*2+1)
@@ -25,26 +29,42 @@ export function addStreet(root,phase,box,put,map){
   root.add(surface)
   const count=Math.ceil(deckLength/2)
   for(let i=0;i<count;i++){
-    const dist=434+(i+.5)*deckLength/count
+    const dist=deckStart+(i+.5)*deckLength/count
     const {position:p,yaw,slope}=pose(0,dist)
     const strip=(x,y,w,h,d,color)=>{
       box(p.x+Math.cos(yaw)*x,p.y+y,p.z-Math.sin(yaw)*x,w,h,d,color,yaw,0,slope)
     }
-    strip(0,-.91,18.6,1.68,2.25,'#a39985')
+    strip(0,-.91,half*2-.25,1.68,2.25,'#a39985')
     if(i%4<2)strip(0,.046,.14,.018,2,'#e9d8ac')
     for(const s of [-1,1]){
-      strip(s*8.4,.09,2.16,.23,2.13,curb)
-      strip(s*9.22,.99,.33,.21,2.15,curb)
-      strip(s*9.22,.48,.18,.68,.32,curb)
+      strip(s*(half-bridge.walk/2),.09,bridge.walk,.23,2.13,curb)
+      if(dist-deckStart<south || dist-deckStart>north)continue
+      strip(s*rail,.99,.33,.21,2.15,curb)
+      strip(s*rail,.48,.18,.68,.32,curb)
       if(i%7===0){
-        strip(s*9.22,.71,.76,1.5,.76,curb)
-        strip(s*9.22,1.49,.94,.15,.94,'#a59e8c')
+        strip(s*rail,.71,.76,1.5,.76,curb)
+        strip(s*rail,1.49,.94,.15,.94,'#a59e8c')
       }
-      if(i%21===0){
-        strip(s*9.22,3.08,.14,3.5,.14,metal)
-        strip(s*9.22,4.91,.46,.59,.46,'#f1e5bc')
-        strip(s*9.22,5.23,.58,.1,.58,metal)
+      if(Math.abs(dist-deckStart-south-1)<1){
+        strip(s*rail,1.17,.86,2.35,.86,'#bcb5a5')
+        strip(s*rail,2.31,1.04,.2,1.04,'#8b8878')
+        strip(s*rail,3.22,.34,1.83,.34,'#415949')
+        strip(s*rail,4.36,.22,1.38,.22,'#3c5648')
+        strip(s*rail,4.91,.46,.59,.46,'#f1e5bc')
+        strip(s*rail,5.23,.58,.1,.58,metal)
       }
+    }
+  }
+  // Three illustrative spans cover the historical 120 m main bridge.
+  const pier=(d,side,height,w,h,depth,colour,angle=0)=>{
+    const {position:p,yaw}=pose(0,deckStart+south+d,side*5.7)
+    box(p.x,height,p.z,w,h,depth,colour,yaw,0,angle)
+  }
+  const span=bridge.length/3
+  for(const side of [-1,1]){
+    for(let i=0;i<=3;i++)pier(i*span,side,2.9,4,7,5,'#d3cbb5')
+    for(let i=0;i<3;i++)for(let j=-6;j<=6;j++){
+      pier((i+.5)*span+j*span/13,side,5-.108*j*j,1.7,1.15,3.74,'#e2dcc5',j*.071)
     }
   }
   // Curb, centre planting and fine road markings visible from a car.
@@ -117,7 +137,7 @@ export function addStreet(root,phase,box,put,map){
     }
   }
   sign(-107,42,'圓山動物園',phase===0?'圓 山':'TAIPEI ZOO',.42)
-  sign(18,62,phase===0?'明治橋':'中山橋',phase===0?'明 治 橋':'CHUNG SHAN BRIDGE',-.32)
+  sign(18,62,phase<2?'明治橋':'中山橋',phase<2?'明 治 橋':'CHUNG SHAN BRIDGE',-.32)
   if(phase>=3)sign(70,-227,'圓山大飯店','THE GRAND HOTEL',.73)
   if(phase===0)sign(70,-227,'臺灣神宮','參 道',.73)
 }

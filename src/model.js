@@ -170,18 +170,6 @@ export function buildModel(phase) {
     }
     for(const s of [-1,1])box(x+s*4,8,z,.7,19,.7,'#dbd7c6',0,s*.48)
   }
-  // Bridge with pale parapets, piers and arched spans.
-  const ax=27,az=-33,yaw=-Math.atan2(19,49)
-  function span(u,v,t,w,h,d,color,angle=0){
-    box(ax+u*Math.cos(yaw)+t*Math.sin(yaw),v,az-u*Math.sin(yaw)+t*Math.cos(yaw),w,h,d,color,yaw,0,angle)
-  }
-  for(const s of [-1,1]){
-
-    for(let i=0;i<=3;i++)span(s*6,2.9,-26-i*35,4,7,5,'#d3cbb5')
-    for(let i=0;i<3;i++)for(let j=-5;j<=5;j++){
-      span(s*6,5-.136*j*j,-43.5-35*i+3.1*j,1.7,1.1,3.9,'#e2dcc5',j*.083)
-    }
-  }
   // Hilltop complex, no contemporary 14-storey hotel.
   const hill=ground(-18,-352)
   box(-18,hill-17,-352,185,34,85,'#857e64')
@@ -189,14 +177,14 @@ export function buildModel(phase) {
   box(-18,hill,-352,186,1,85,'#cfbb94')
   for(let i=0;i<32;i++)box(-18,hill-(i+1)*(hill-5)/32,-310+i*1.66,22,2.1,1.8,'#d6c8ac')
   if(phase>=3){
-    house(-18,-360,128,27,13,'gable','#764331',hill)
-    house(-18,-340,62,17,10,'gable','#a1553a',hill)
-    for(const x of [-90,54])house(x,-347,22,59,9,'gable','#954c35',hill)
+    house(-18,-360,128,27,9,'gable','#764331',hill)
+    house(-18,-340,62,17,9,'gable','#a1553a',hill)
+    if(phase===5)for(const x of [-90,54])house(x,-347,22,59,9,'gable','#954c35',hill)
     for(let i=-7;i<=7;i++)box(-18+i*4,hill+4.8,-330,1.2,9.6,1.3,'#c64f2e')
-    for(let i=-13;i<=13;i++)box(-18+i*4.5,hill+5.85,-346,1.12,11.67,1.26,'#f6e9d0')
-    box(-18,hill+11,-329,69,.86,4,'#7e3d2a')
+    for(let i=-13;i<=13;i++)box(-18+i*4.5,hill+4.65,-346,1.12,9.27,1.26,'#f6e9d0')
+    box(-18,hill+9,-329,69,.86,4,'#7e3d2a')
     for(let k=0;k<4;k++)box(-18,hill+.29*k,-321-1.4*k,31,1,1.55,'#e2d6bc')
-    put('ridge',-18,hill+17.6,-355,52,8,34,'#984127')
+    put('ridge',-18,hill+13.6,-355,52,6,34,'#984127')
   }else if(phase===0){
     for(const z of [-367,-338]){
       box(-18,hill+5,z,38,10,18,'#915437')
@@ -292,7 +280,7 @@ export function buildModel(phase) {
       for(const x of [52,166,277,418])line(x*s,58,x*s,399,6)
     }
     lot(-161,192,199,114)
-    for(let i=0;i<7;i++){
+    for(let i=0;i<(phase===2?3:7);i++){
       const x=-74-i*27
       house(x,191,22,90,5.5,'arch',roof())
       tree(x,242,8)
@@ -305,7 +293,7 @@ export function buildModel(phase) {
       }
     }
     if(phase===5)house(-113,90,84,23,7,'gable','#8b6956')
-    house(-204,90,56,25,7,'gable',roof())
+    if(phase>=3)house(-204,90,56,25,7,'gable',roof())
     lot(149,301,190,72)
     for(const x of [96,188])for(const z of [278,305,330])house(x,z,74,16,6,'gable',roof())
     for(const z of [64,114,249,365])for(const s of [-1,1])grove(48*s,z,370*s,6,37)

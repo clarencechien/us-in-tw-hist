@@ -30,3 +30,15 @@ test('bridge crosses river, hilltop complex sits on a level terrace',()=>{
   assert.equal(ground(53,river(53)),0)
   for(const x of [-90,-18,54])assert.equal(ground(x,-350),42)
 })
+
+import {sources,years,referenceFor} from '../src/evidence.js'
+test('each event points to a documented source and named bridge changes after 1945',()=>{
+  assert.equal(years.length,timeline.length)
+  assert.equal(timeline[4][1],'5 月 1 日')
+  assert.ok(names(3).includes('明治橋') && names(4).includes('中山橋'))
+  for(const keys of years){
+    assert.ok(keys.length)
+    for(const k of keys)assert.equal(new URL(sources[k].url).protocol,'https:')
+  }
+  for(const name of names(7))if(referenceFor(name))assert.ok(sources[referenceFor(name)])
+})

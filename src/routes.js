@@ -13,6 +13,9 @@ export const deck = road([
   [89,-211,2.4],[86,-226,.37],[79,-233,0]
 ])
 export const deckLength=deck.getLength()
+// Second Meiji Bridge, before widening. The splines also include the land approaches.
+export const bridge={length:120,road:10,walk:3.5,center:142}
+export const deckStart=434
 const approach=road([[0,458],[0,260],[0,58],[0,24]])
 const hillRoad=road([[79,-233],[69,-243],[50,-251],[4,-261],[-62,-266],[-120,-270]])
 const cross=road([[-373,256],[0,256],[395,256]])
@@ -59,6 +62,8 @@ export function nearest(point,phase){
 export function lane(index,distance,offset,phase){
   if(index!==0)return offset
   // Same camera corridor through time. The pre-MAAG stages are an unoccupied viewpoint.
-  const laneWidth=6-3*MathUtils.smoothstep(distance,390,447)
-  return laneWidth*(phase===0?-1:1)+offset
+  const narrow=MathUtils.smoothstep(distance,380,deckStart)
+  const laneCenter=MathUtils.lerp(6,bridge.road/4,narrow)
+  const clearance=MathUtils.lerp(2.3,bridge.road/4-1.12,narrow)
+  return laneCenter*(phase===0?-1:1)+offset*clearance/2.3
 }

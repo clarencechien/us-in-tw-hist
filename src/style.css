@@ -217,3 +217,10 @@ dialog h3{margin-top:20px}
 #turn{position:absolute;top:164px;left:var(--pad);background:var(--gold);color:var(--ink);border-radius:7px;box-shadow:var(--shadow);font-size:14px;padding:8px 14px}
 @media(max-width:760px){#turn{top:129px}}
 @media(max-height:640px) and (orientation:landscape){#turn{top:66px}}
+#confidence{color:#655842;font-size:13px;margin:0 0 12px}
+#cite{font-size:14px;padding:8px 10px 8px 0;margin-right:8px;text-decoration:underline;text-underline-offset:4px}
+#sources .panelhead{position:sticky;top:-30px;padding:12px 0;background:var(--cream);z-index:1}
+#sources details{border-bottom:1px solid #dacfb9;padding:12px 0}
+#sources summary{font-weight:600;color:#28514b;cursor:pointer}
+#sources details p{font-size:15px;line-height:1.62;margin:8px 0}
+#sources details a{font-size:14px;color:#864a27;text-underline-offset:3px}

@@ -1,3 +1,4 @@
+import {sources,years,referenceFor} from './evidence.js'
 import {driveMode} from './drive.js'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -238,6 +239,11 @@ function select(point){
   detail.hidden=false
   $('#detail h2').textContent=point.name
   $('#detail p').textContent=point.info
+  const ref=referenceFor(point.name)
+  $('#confidence').textContent=point.far?'遠景方位示意':ref==='bridge'?'橋寬參照文史資料 · 橋位概估':
+    phase===5?'依航拍圖定位 · 外觀推估':'由後期照片回推 · 位置待考'
+  $('#cite').hidden=!ref
+  $('#cite').onclick=()=>showSources([ref])
   detail.classList.toggle('lower',width<760 && (labels.find(l=>l.point===point)?.el.offsetTop??0)<height*.42)
   $('#focus').hidden=!!point.far
   drawLabels()
@@ -281,7 +287,32 @@ $('#index').onclick=()=>{
 }
 $('#focus').onclick=()=>{focus(selection);detail.hidden=true}
 document.querySelectorAll('aside .panelhead button').forEach(el=>el.onclick=closePanels)
-$('#about').onclick=()=>{pause();ride.brake();$('#sources').showModal()}
+function showSources(keys){
+  pause()
+  ride.brake()
+  const main=$('#records'),others=$('#otherRecords')
+  main.replaceChildren()
+  others.replaceChildren()
+  $('#records').previousElementSibling.textContent=keys===years[current]?'與所選年代相關的史料':'與此地點相關的史料'
+  for(const [key,source] of Object.entries(sources)){
+    const item=document.createElement('details')
+    item.open=keys.includes(key)
+    const heading=document.createElement('summary')
+    heading.textContent=source.title
+    const text=document.createElement('p')
+    text.textContent=source.text
+    const link=document.createElement('a')
+    link.href=source.url
+    link.textContent=source.label
+    link.target='_blank'
+    link.rel='noopener'
+    item.append(heading,text,link)
+    ;(item.open?main:others).append(item)
+  }
+  $('#sources').showModal()
+  $('#sources').scrollTop=keys===years[current]?0:main.offsetTop-64
+}
+$('#about').onclick=()=>showSources(years[current])
 $('#sources button').onclick=()=>$('#sources').close()
 
 function pause(){

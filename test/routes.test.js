@@ -31,3 +31,11 @@ test('local destinations resolve to finite on-road positions in all periods',()=
     assert.ok(Number.isFinite(pose(index,distance).yaw))
   }
 })
+
+test('vehicle body stays inside the pre-widening ten metre carriageway',()=>{
+  for(const phase of [0,1,2,3,4,5]){
+    for(const d of [441,519,576,637,705]){
+      for(const offset of [-2.3,2.3])assert.ok(Math.abs(lane(0,d,offset,phase))+1.1<5)
+    }
+  }
+})
