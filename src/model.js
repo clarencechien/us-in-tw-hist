@@ -1,3 +1,5 @@
+import {distantSaloon} from './coachwork.js'
+import {saloonGeometry,saloonMaterial,contactShade} from './saloon.js'
 import {locate} from './routes.js'
 import {card,entourage} from './entourage.js'
 import {addStreet} from './street.js'
@@ -9,7 +11,7 @@ function pieces(root) {
   const shapes={
     leafy:card(0),
     block:new T.BoxGeometry(),
-    wheel:new T.CylinderGeometry(.5,.5,1,14).rotateZ(Math.PI/2),
+    sedan:saloonGeometry(),shade:new T.PlaneGeometry(2.68,5.64).rotateX(-Math.PI/2),
     crown:new T.IcosahedronGeometry(1,1),
     copse:new T.IcosahedronGeometry(1,0),
     trunk:new T.CylinderGeometry(.35,.6,1,6),
@@ -36,13 +38,15 @@ function pieces(root) {
     batch.push([obj.matrix.clone(),color])
   }
   function finish(){
+    const carPaint=saloonMaterial(),shade=contactShade(),far=distantSaloon()
     const leaves=new T.MeshBasicMaterial({map:entourage(),alphaTest:.43,side:T.DoubleSide})
     for(const [cell,items] of Object.entries(batches)){
       const key=cell.split('|')[0]
       const geometry=shapes[key]
-      const mesh=new T.InstancedMesh(geometry,key==='leafy'?leaves:new T.MeshLambertMaterial({vertexColors:key==='crown',flatShading:key!=='copse'&&key!=='crown'}),items.length)
+      const mesh=new T.InstancedMesh(geometry,key==='sedan'?carPaint:key==='shade'?shade:key==='leafy'?leaves:new T.MeshLambertMaterial({vertexColors:key==='crown',flatShading:key!=='copse'&&key!=='crown'}),items.length)
       items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color))})
-      mesh.castShadow=mesh.receiveShadow=true
+      if(key==='sedan')mesh.userData={close:geometry,far}
+      mesh.castShadow=mesh.receiveShadow=key!=='shade'
       root.add(mesh)
     }
   }
@@ -238,38 +242,11 @@ export function buildModel(phase) {
   const cars=['#e9e4cf','#f2eee5','#9b5240','#42565c','#a6aa9c','#40453d','#d4cab6']
   function car(x,z,yaw=0){
     if(Math.abs(z-256)<8)return
-    const c=pick(cars),hood=rnd()<.46?'#e4dbc9':c
-    if(Math.abs(x)>19){
-      box(x,.73,z,2,1.06,4.86,c,yaw)
-      box(x,1.41,z,1.85,.47,2.85,'#445050',yaw)
-      box(x,1.71,z,1.89,.17,2.81,hood,yaw)
-      return
-    }
-    // Sloped windscreens, chrome trim and whitewall tyres for street-level views.
-    const sign=x<0?-1:1
-    const part=(a,y,d,w,h,l,color,angle=0)=>box(x+a,y,z+d*sign,w,h,l,color,0,0,angle*sign)
-    part(0,.79,0,1.94,.75,4.83,c)
-    part(0,1.16,0,1.89,.085,4.76,hood)
-    part(0,1.435,.087,1.76,.51,2.23,'#344a4d')
-    part(0,1.44,1.31,1.76,.115,.775,'#43565a',.74)
-    part(0,1.44,-1.25,1.76,.115,.802,'#536a68',-.74)
-    part(0,1.73,.04,1.85,.125,2.15,hood)
-    part(0,.597,2.45,1.98,.17,.15,'#aaaca2')
-    part(0,.82,2.43,.54,.205,.05,'#e3d9b9')
-    part(0,.91,-2.438,1.08,.32,.071,'#414c49')
-    for(const a of [-1,1]){
-      for(const d of [-1.52,1.52]){
-        put('wheel',x+a*.919,.358,z+d,.235,.723,.723,'#292b28')
-        put('wheel',x+a*1.044,.358,z+d,.022,.506,.506,'#c5c6b4')
-        put('wheel',x+a*1.066,.358,z+d,.025,.371,.371,'#838a80')
-      }
-      part(a*.888,1.43,.03,.067,.5,.094,c)
-      part(a*.889,1.43,1.30,.072,.16,.79,c,.74)
-      part(a*.889,1.43,-1.25,.072,.145,.84,c,-.74)
-      part(a*.971,.978,0,.035,.055,4.76,'#babab1')
-      part(a*.74,.96,2.43,.29,.185,.08,'#a74630')
-      part(a*.74,.91,-2.435,.32,.252,.08,'#f3e2b6')
-    }
+    const c=pick(cars),length=.95+rnd()*.13
+    const rotation=yaw+(x<0?Math.PI:0)
+    const h=Math.abs(x)>19?.032:z>458?.152:.02
+    put('sedan',x,h,z,1,1,length,c,rotation)
+    put('shade',x,h+.015,z,1,1,length,'#ffffff',rotation)
   }
   function parking(x,z,cols,rows) {
     lot(x+cols*1.7,z+rows*6,cols*3.4+9,rows*12+7)
@@ -351,7 +328,7 @@ export function buildModel(phase) {
       house(118,417,40,17,6)
     }
   }
-  for(let i=0;i<(phase<2?5:32);i++){
+  if(phase>=2)for(let i=0;i<32;i++){
     const z=80+18*i+rnd()*5
     if(Math.abs(z-372)>10)car(pick([-12,12]),z)
   }
@@ -367,7 +344,7 @@ export function freeModel(root){
   const released=new Set()
   root.traverse(m=>{
     if(!m.isMesh)return
-    for(const resource of [m.geometry,m.material.map,m.material]){
+    for(const resource of [m.geometry,m.userData.close,m.userData.far,m.material.map,m.material]){
       if(resource&&!released.has(resource)){resource.dispose();released.add(resource)}
     }
     if(m.isInstancedMesh)m.dispose()

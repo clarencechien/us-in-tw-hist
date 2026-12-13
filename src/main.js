@@ -1,3 +1,4 @@
+import {chooseSaloon} from './saloon.js'
 import {skyLight} from './sky.js'
 import {roadMovie} from './reel.js'
 import {baseRegion,neighbourhoods} from './city.js'
@@ -105,12 +106,14 @@ function drawWorld(){
       continue
     }
     if(!m.boundingSphere)m.computeBoundingSphere()
+    if(m.userData.far)chooseSaloon(m,camera.position)
     const s=m.boundingSphere
     m.visible=!road||s.center.distanceToSquared(camera.position)<(s.radius+limit)**2
   }
   for(const m of city.children){
     const d=m.userData.distance
     if(!d)continue
+    if(m.userData.far)chooseSaloon(m,camera.position)
     const s=m.boundingSphere
     const reach=road?Math.min(limit,m.userData.streetRange??(d<=480?115:d)):Math.min(limit,d+height*1.3)
     m.visible=s.center.distanceToSquared(camera.position)<(s.radius+reach)**2

@@ -1,3 +1,4 @@
+import pavement from './assets/asphalt.webp?url&inline'
 // Canvas-painted materials for close street views. Reuse a single atlas per theme.
 import * as T from 'three'
 import {random} from './terrain.js'
@@ -23,27 +24,16 @@ function distress(c,r,w,h,amount){
   }
   c.putImageData(pixels,0,0)
 }
-export const asphalt=()=>paint(512,512,(c,r,w,h)=>{
-  c.fillStyle='#74746e';c.fillRect(0,0,w,h)
-  for(let i=0;i<6400;i++){
-    c.fillStyle=r()<.5?'#27241c16':'#ffefde17'
-    c.fillRect(r()*w,r()*h,r()*5,r()*4)
+let tarmac
+export function asphalt(){
+  if(!tarmac){
+    tarmac=new T.TextureLoader().load(pavement)
+    tarmac.wrapS=tarmac.wrapT=T.MirroredRepeatWrapping
+    tarmac.anisotropy=4
+    tarmac.colorSpace=T.SRGBColorSpace
   }
-  for(let j=0;j<3;j++){
-    let a=r()*w,b=r()*h
-    c.beginPath();c.moveTo(a,b)
-    for(let i=0;i<28;i++){a+=(r()-.55)*10;b+=r()*4;c.lineTo(a,b)}
-    c.strokeStyle='#342d2299';c.stroke()
-  }
-  for(let i=0;i<170;i++){
-    const x=r()*w,y=r()*h,span=5+r()*56
-    const tone=c.createRadialGradient(x,y,0,x,y,span)
-    tone.addColorStop(0,r()<.5?'#372c2118':'#dbcbaa18')
-    tone.addColorStop(1,'#766e6500')
-    c.fillStyle=tone;c.fillRect(x-span,y-span,2*span,2*span)
-  }
-  distress(c,r,w,h,32)
-})
+  return tarmac
+}
 export const lawn=()=>paint(384,384,(c,r,w,h)=>{
   c.fillStyle='#92945d';c.fillRect(0,0,w,h)
   for(let i=0;i<38000;i++){

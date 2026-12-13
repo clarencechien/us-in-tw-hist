@@ -150,6 +150,15 @@ export function terrain(map) {
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geometry.computeVertexNormals()
   const m=new T.Mesh(geometry,new T.MeshLambertMaterial({map,vertexColors:true}))
+  // Keep the ridgeline legible when the road fog is dense. The river plain
+  // and the aerial view retain their ordinary distance fog.
+  m.material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying float ridge;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\nridge=smoothstep(45.,148.,position.y);')
+    shader.fragmentShader='varying float ridge;\n'+shader.fragmentShader.replace(
+      '#include <fog_fragment>',T.ShaderChunk.fog_fragment.replace('fogColor, fogFactor',
+        'fogColor, fogFactor*(1.-.24*ridge*smoothstep(.0009,.0026,fogDensity))'))
+  }
   m.receiveShadow=true
   return m
 }

@@ -1,3 +1,6 @@
+import {distantSaloon} from './coachwork.js'
+import {saloonGeometry,saloonMaterial,contactShade} from './saloon.js'
+import upper from './assets/upper.webp?url&inline'
 import {card,entourage} from './entourage.js'
 import storefronts from './assets/storefronts.webp?url&inline'
 import {addTownscape} from './townscape.js'
@@ -102,7 +105,8 @@ function landscape(){
 function paving(){
   const group=new T.Group()
   const materials=[asphalt(),lawn()].map(map=>new T.MeshLambertMaterial({map,side:T.DoubleSide}))
-  const stone=new T.MeshLambertMaterial({color:'#b9af93',side:T.DoubleSide})
+  const stone=new T.MeshLambertMaterial({color:'#beb79f',side:T.DoubleSide,map:asphalt()})
+  stone.color.multiplyScalar(3.45)
   const gutter=new T.MeshLambertMaterial({color:'#514f46',side:T.DoubleSide})
   const stripe=new T.MeshLambertMaterial({color:'#d1c8a4',side:T.DoubleSide})
   for(let id=3;id<routes.length;id++){
@@ -115,7 +119,7 @@ function paving(){
         const {position:p,distance,yaw}=points[i]
         edges.forEach(([x,y],j)=>{
           verts.push(p.x+Math.cos(yaw)*x,p.y+y,p.z-Math.sin(yaw)*x)
-          uv.push(x/7,distance/8)
+          uv.push(x/6,distance/8)
           if(i===start||j===0||(dashed&&i%2))return
           const k=verts.length/3-1,n=edges.length
           indices.push(k-n-1,k-n,k,k-n-1,k,k-1)
@@ -159,7 +163,9 @@ function factory(root,refresh){
   const batches=new Map(),tmp=new T.Object3D(),cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
   const materials=new Map()
   const cutouts=Array.from({length:8},(_,i)=>card(i))
-  const wheel=new T.CylinderGeometry(.5,.5,1,14).rotateZ(Math.PI/2)
+  const sedan=saloonGeometry(),far=distantSaloon(),shade=new T.PlaneGeometry(2.68,5.64).rotateX(-Math.PI/2)
+  materials.set('sedan',saloonMaterial(refresh))
+  materials.set('shade',contactShade())
   const stock={
     brick:()=>facade(true), arcade:()=>facade(false),tile:tiledRoof,tree:()=>entourage(refresh),
   }
@@ -171,8 +177,8 @@ function factory(root,refresh){
     for(let j=0;j<uv.count;j++)uv.setXY(j,(i%2)*.5+.006+uv.getX(j)*.488,(i<2?.5:0)+.006+uv.getY(j)*.488)
     return geo
   })
-  stock.bay=()=>{
-    const texture=new T.TextureLoader().load(storefronts,()=>refresh?.())
+  for(const [key,url] of Object.entries({bay:storefronts,upper}))stock[key]=()=>{
+    const texture=new T.TextureLoader().load(url,()=>refresh?.())
     texture.colorSpace=T.SRGBColorSpace
     texture.anisotropy=4
     return texture
@@ -198,12 +204,13 @@ function factory(root,refresh){
   function finish(){
     const color=new T.Color()
     for(const {type,data,detail} of batches.values()){
-      const bay=type.startsWith('bay')
+      const bay=type.startsWith('bay')||type.startsWith('upper')
       const sprite=type.startsWith('card')
-      const geo=sprite?cutouts[Number(type.at(-1))]:bay?bays[Number(type.at(-1))]:type==='solid'?cube:type==='wheel'?wheel:plane
-      const mesh=new T.InstancedMesh(geo,material(sprite?'tree':bay?'bay':type==='wheel'?'solid':type),data.length)
+      const geo=sprite?cutouts[Number(type.at(-1))]:bay?bays[Number(type.at(-1))]:type==='solid'?cube:type==='sedan'?sedan:type==='shade'?shade:plane
+      const mesh=new T.InstancedMesh(geo,material(sprite?'tree':bay?type.slice(0,-1):type),data.length)
       data.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color.set(c))})
-      mesh.castShadow=type==='solid'||sprite
+      if(type==='sedan')mesh.userData={close:geo,far}
+      mesh.castShadow=type==='solid'||type==='sedan'||sprite
       mesh.receiveShadow=!sprite
       mesh.computeBoundingSphere()
       mesh.userData.distance=detail?480:sprite?1300:2850
@@ -313,12 +320,20 @@ export function neighbourhoods(phase,refresh){
       for(const side of [-1,1])block(side*4.8,6.1,5.15,.65,4.94,.52,pier)
     }
     panel('arcade',0,3.98,5.04,w,7.92,['#fff2d9','#d4d3c7','#fffbf3','#fff7ed'][n%4])
+    // The arcade hides the lower edge. A mix of plaster, brick and shuttered
+    // windows breaks up the upper floor without individual window meshes.
+    const sash=brick?0:1+n%3
+    panel('upper'+sash,0,6.41,5.09,w-.09,2.94,'#fff9ee')
+    if(top>h)panel('upper'+(1+(n+1)%3),0,9.8,5.26,w-.11,3.02)
     block(0,top+.16,-1,w+.18,.44,12.7,wall)
     block(0,7.76,5.3,w,.24,.85,'#e7dac0',true)
     block(0,3.67,6.28,w+.1,.28,2.7,'#b5a98e',true)
-    const tint=['#943b25','#2a4b42','#5a3330','#263e48'][n%4]
+    const tint=['#943b25','#2a4b42','#5a3330','#263e48','#675238','#6b2c1e'][n%6]
     block(0,4.36,6.96,w,1.29,.52,tint,true)
-    block(0,.175,6.21,w,.31,3.21,'#b1a892',true)
+    block(0,.175,6.21,w,.31,3.21,'#918574',true)
+    // Darken the covered arcade and anchor the sidewalk edge.
+    block(0,.345,5.61,w,.046,1.13,'#554539',true)
+    block(0,.134,7.94,w,.099,.24,'#918774',true)
     for(const d of [-4.77,4.77])block(d,1.85,7.31,.45,3.65,.46,pier,true)
     if(phase>=1){
       if(bustle()<.43){
@@ -376,25 +391,10 @@ export function neighbourhoods(phase,refresh){
   // Parked saloons stay outside the travelled lanes.
   const traffic=random(489)
   function parked(x,y,z,yaw){
-    const {block,at}=site(x,z,y,yaw)
-    const paint=['#57463f','#b3b4a3','#802f20','#ded7bd','#304948','#454449'][Math.floor(traffic()*6)]
-    const roof=traffic()<.42?'#e3d9be':paint
-    block(0,.76,0,1.83,.84,4.61,paint,true)
-    block(0,1.39,.19,1.69,.54,2.48,'#344443',true)
-    block(0,1.69,.19,1.78,.15,2.57,roof,true)
-    for(const s of [-1,1]){
-      block(0,.59,s*2.32,1.89,.17,.14,'#d0cfc2',true)
-      block(s*.894,1.38,.12,.08,.62,.11,paint,true)
-      block(0,1.39,s*1.39+.18,1.68,.13,.73,'#435154',true,s*.89)
-      block(0,.86,s*2.32,.63,.21,.04,'#c6bca0',true)
-      block(s*.93,.92,0,.05,.065,4.53,'#c3c0b0',true)
-      for(const k of [-1,1]){
-        block(k*.71,.95,s*2.323,.26,.21,.07,s<0?'#fff0c8':'#b13c27',true)
-        add('wheel',...at(s*.88,.39,1.46*k),.25,.74,.74,'#282823',yaw,0,true)
-        add('wheel',...at(s*1.01,.39,1.46*k),.044,.46,.46,'#d6d1be',yaw,0,true)
-        add('wheel',...at(s*1.04,.39,1.46*k),.045,.31,.31,'#8e917e',yaw,0,true)
-      }
-    }
+    const paint=['#585356','#b3b4a3','#9a4431','#fff9ed','#407171','#697885'][Math.floor(traffic()*6)]
+    const length=.96+traffic()*.15
+    add('sedan',x,y,z,1,1,length,paint,yaw,0,true)
+    add('shade',x,y+.023,z,1,1,length,'#ffffff',yaw,0,true)
   }
   function reserved(x,z){
     return Math.abs(z-2472)<35&&Math.abs(x-8320)<32 ||
@@ -446,11 +446,11 @@ export function neighbourhoods(phase,refresh){
       }
       d+=step
     }
-    if(phase>=2&&(kind==='city'||kind==='old'))for(let d=45;d<length-25;d+=44+traffic()*85){
+    if(phase>=2&&(kind==='city'||kind==='old'))for(let d=45;d<length-25;d+=32+traffic()*68){
       const side=traffic()<.5?-1:1
-      const {position:p,yaw}=pose(id,d,side*(width*.5+1.28))
+      const {position:p,yaw}=pose(id,d,side*(width*.5-1.41))
       if(reserved(p.x,p.z)||locate(p.x,p.z,22)?.index!==id||Math.max(Math.abs(p.x),Math.abs(p.z))<1150)continue
-      parked(p.x,p.y+.12,p.z,yaw)
+      parked(p.x,p.y+.14,p.z,yaw+(side<0?Math.PI:0))
     }
     for(let d=24;d<length-40;d+=hill?50:39){
       const p=pose(id,d,width/2+1.12)

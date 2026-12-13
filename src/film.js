@@ -1,4 +1,4 @@
-// A stable, restrained layer of dye grain. Avoid per-frame flicker.
+// Reuse one grain tile. Playback steps it without regenerating noise.
 export function film(){
   const grain=document.createElement('canvas')
   grain.width=grain.height=270
@@ -15,6 +15,8 @@ export function film(){
   const control=document.querySelector('#film')
   control.onclick=()=>{
     const active=document.body.classList.toggle('film')
-    control.setAttribute('aria-pressed',String(active))
+    control.setAttribute('aria-checked',String(active))
+    control.querySelector('span').textContent=active?'歷史片':'全彩'
+    control.title=active?'切換至全彩':'切換至歷史片'
   }
 }

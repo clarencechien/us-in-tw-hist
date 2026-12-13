@@ -23,7 +23,7 @@ main{height:calc(100dvh - 72px);position:relative;overflow:hidden;isolation:isol
 #viewport,canvas,#markers{position:absolute;inset:0;width:100%;height:100%}
 canvas{cursor:grab;touch-action:none}
 canvas:active{cursor:grabbing}
-#viewport:after{content:'';pointer-events:none;position:absolute;inset:0;background:linear-gradient(transparent 59%,#0e241e11 68%,#0e211e6e),radial-gradient(ellipse at center,transparent 52%,#452e151a);mix-blend-mode:multiply}
+#viewport:after{content:'';pointer-events:none;position:absolute;inset:0;background:linear-gradient(transparent 59%,#0e241e11 68%,#0e211e6e);mix-blend-mode:multiply}
 #markers{pointer-events:none}
 .marker{position:absolute;pointer-events:auto;white-space:nowrap;padding:5px 11px 6px;font-size:14px;font-weight:550;letter-spacing:.6px;color:#fff9eb;background:#122f30ef;border:1px solid #fff7d85e;box-shadow:0 2px 6px #17201650;border-radius:6px;line-height:1.4;transform:translate(-50%,calc(-100% - var(--stem)))}
 .marker:before,.marker:after{content:'';position:absolute;left:var(--pin);top:100%;width:1px;background:#ffdfa0;height:var(--stem);box-shadow:0 1px 2px #293d32}
@@ -227,12 +227,20 @@ dialog h3{margin-top:20px}
 
 /* Warm dye response, a faded toe and grain confined to the image. */
 #grain{position:absolute;inset:0;mix-blend-mode:soft-light;pointer-events:none;opacity:0}
-.film #grain{opacity:.16}
-.film #viewport canvas{filter:sepia(.21) saturate(.89) contrast(1.09) brightness(1.025)}
+.film #grain{opacity:.18}
+.film #viewport canvas{filter:sepia(.38) saturate(.74) contrast(1.13) brightness(1.04)}
 .film #viewport:before{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;
 background:radial-gradient(ellipse at center,transparent 44%,#301d103b 98%),linear-gradient(125deg,#ffb56219,transparent 37%,#344f5925),#4625140b}
-#film[aria-pressed=true]{color:#f6d499}
-#film[aria-pressed=false] svg{color:inherit}
+#film{gap:6px;font-size:clamp(12px,1.4vw,14px)}
+#film span{min-width:3.25em;white-space:nowrap}
+#film[aria-checked=true]{color:#f6d499}
+@media(max-width:820px){
+  #film i{width:25px;height:15px}
+  #film i:before{width:9px;height:9px}
+  #film[aria-checked=true] i:before{transform:translateX(10px)}
+}
+@media(max-width:420px){.emblem{display:none}nav{gap:9px}}
+@media(max-width:350px){h1{font-size:15px}nav{gap:6px}}
 #minimap{display:block;position:absolute;top:115px;right:var(--pad);width:177px;height:151px;border:4px solid #faf4df;border-radius:10px;overflow:hidden;background:var(--ink);box-shadow:var(--shadow)}
 #minimap canvas{position:static;display:block;width:100%;height:auto;cursor:pointer}
 #roadName{display:block;position:absolute;bottom:0;left:0;right:0;background:#133635eb;color:white;font-size:13px;padding:3px}
@@ -547,4 +555,21 @@ background:radial-gradient(ellipse at center,transparent 44%,#301d103b 98%),line
 @media(max-width:400px){
   .driving .views button{font-size:11px;padding:8px 6px}
   .driving #turn{max-width:185px}
+}
+
+/* Film transport moves only the emulsion. Keep type and controls steady. */
+
+@media (prefers-reduced-motion:no-preference){
+  .film.screening main:has(#movie.playing) #grain{
+    inset:-18px;animation:emulsion .56s steps(1,end) infinite;
+  }
+}
+@keyframes emulsion{
+  0%{transform:translate(-11px,8px)}
+  14%{transform:translate(9px,-14px)}
+  28%{transform:translate(-6px,-7px)}
+  42%{transform:translate(2px,6px)}
+  56%{transform:translate(14px,-3px)}
+  70%{transform:translate(-1px,-14px)}
+  84%{transform:translate(-9px,13px)}
 }

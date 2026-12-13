@@ -17,7 +17,7 @@
   <h1>臺北時光地圖</h1><span class="english">TAIPEI TIME ATLAS</span>
   <nav>
     <button id="atlas" data-icon="map" aria-label="全市導覽地圖">導覽地圖</button>
-    <button id="film" data-icon="film" aria-pressed="true" aria-label="底片效果">底片</button>
+    <button id="film" role="switch" aria-checked="true" aria-label="歷史片濾鏡" title="切換至全彩"><span>歷史片</span><i></i></button>
     <button id="index" data-icon="list">地點索引</button>
     <button id="labels" role="switch" aria-checked="true">地名標示<i></i></button>
     <button id="about" data-icon="book">史料說明</button>
@@ -159,7 +159,7 @@
   <dialog id="sources">
     <div class="panelhead"><h2>史料與重建說明</h2><button data-icon="close" aria-label="關閉"></button></div>
     <h3>從中山北路向北望</h3>
-    <p>本圖以一張標有「台北，台灣 1960 年代」的斜航拍照片為依據，依道路、橋梁、河彎與建物相對位置手工建模。照片的確切年份與拍攝者待考。圓山外的全市地形依 SRTM 雷達高程示意。全市依年代與聚落位置推估街廓密度，街屋、商店與招牌未逐戶考證。行車巡遊以軍官右前座的視角想像行程。店面、行人、樹木與雲層使用 AI 生成的素材。天色、路線與升空鏡頭都屬於現代模擬。吉普車可行駛 37 條主線，街廓內的小巷供觀景。底片效果可在上方關閉。</p>
+    <p>本圖以一張標有「台北，台灣 1960 年代」的斜航拍照片為依據，依道路、橋梁、河彎與建物相對位置手工建模。照片的確切年份與拍攝者待考。圓山外的全市地形依 SRTM 雷達高程示意。全市依年代與聚落位置推估街廓密度，街屋、商店與招牌未逐戶考證。行車巡遊以軍官右前座的視角想像行程。店面、車身、路面、駕駛兵側臉與握方向盤的雙手、行人、樹木與雲層使用 AI 生成的素材。天色、路線與升空鏡頭都屬於現代模擬。吉普車可行駛 37 條主線，街廓內的小巷供觀景。上方的「歷史片」開關可切換為全彩。</p>
     <h3>怎麼讀時間軸</h3>
     <p>1945 年日本宣布投降、簽署降書、在臺北舉行受降典禮，是三件相繼發生的事。在臺受降由中華民國代表執行。美軍顧問團於 1951 年來臺，協防司令部於 1955 年成立。</p>
     <p>時間軸以事件為界。戰前景觀、神宮拆建和營區出現先後為推估。單位成立年份並不代表各棟建築落成或遷入的日期。模型沿用同一河道，未逐年還原地形、戰損及每棟建築。1960 年代場景採用中山橋拓寬前的形制。</p>

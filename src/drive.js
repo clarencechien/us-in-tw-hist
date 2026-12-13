@@ -1,3 +1,4 @@
+import {passingCars} from './saloon.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import jeep from './assets/jeep.glb?url&inline'
@@ -33,6 +34,19 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   let yaw=0,pitch=0,drag=null,cockpit=false,last=0,frame=0,car,stops=[],current,viewTarget=null
   const held=new Set(),canvas=controls.domElement
   const wheels=[]
+  const passing=passingCars(scene,render)
+  let portrait
+  function occupants(visible,inside){
+    if(!car)return
+    car.getObjectByName('driver').visible=visible
+    car.getObjectByName('officer').visible=!inside&&visible
+    const {face,wheel}=portrait
+    face.visible=inside&&visible&&face.material.map.image!=null
+    wheel.visible=inside&&visible&&wheel.material.map.image!=null
+    car.getObjectByName('head').visible=visible&&!face.visible
+    car.getObjectByName('rim').visible=!wheel.visible
+    car.getObjectByName('hands').visible=visible&&!wheel.visible
+  }
   const vehicle=new T.Group()
   vehicle.visible=false
   scene.add(vehicle)
@@ -40,20 +54,20 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   shade.width=128
   shade.height=224
   const brush=shade.getContext('2d')
-  brush.filter='blur(10px)'
+  brush.filter='blur(7px)'
   brush.fillStyle='#151510'
-  brush.fillRect(25,24,78,176)
+  brush.fillRect(17,18,94,190)
   const shadow=new T.Mesh(new T.PlaneGeometry(3.55,5.45),new T.MeshBasicMaterial({
-    map:new T.CanvasTexture(shade),transparent:true,opacity:.72,depthWrite:false
+    map:new T.CanvasTexture(shade),transparent:true,opacity:.92,depthWrite:false
   }))
   shadow.rotation.x=-Math.PI/2
-  shadow.position.set(.12,.046,.12)
+  shadow.position.set(.19,.067,.19)
   vehicle.add(shadow)
   const ready=new GLTFLoader().loadAsync(jeep).then(({scene:mesh})=>{
     car=mesh
     vehicle.add(car)
     for(let i=0;i<4;i++)wheels.push(car.getObjectByName('wheel'+i))
-    patina(car)
+    portrait=patina(car,render)
     render()
   }).catch(()=>{
     $('#driveTip').textContent='車輛模型無法載入，仍可使用沿街視角。'
@@ -180,7 +194,8 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     vehicle.visible=lift<.38
     vehicle.position.set(x,y,z)
     vehicle.rotation.set(slope,heading,0,'YXZ')
-    if(car)car.getObjectByName('driver').visible=true
+    passing(state.time)
+    occupants(true,seat&&lift<.005)
     for(const wheel of wheels)wheel.rotation.x=-d/.39
     const motion=reduced?0:Math.min(1,state.speed/8)
     const swing=(Math.sin(d*.056)*.022+Math.sin(d*.017)*.046)*motion
@@ -214,7 +229,7 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     const look=camera.getWorldDirection(v())
     $('#compass svg').style.transform='rotate('+Math.atan2(-look.x,-look.z)+'rad)'
   }
-  function wrap(){vehicle.visible=false;camera.clearViewOffset()}
+  function wrap(){passing(null);vehicle.visible=false;camera.clearViewOffset()}
   function orient(){
     const carPose=carState()
     const {x,z,heading}=carPose
@@ -226,7 +241,7 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     vehicle.rotation.set(slope,heading,0,'YXZ')
     const seat=cockpit||phase<2
     vehicle.visible=phase>=2
-    if(car)car.getObjectByName('driver').visible=passenger||!seat
+    occupants(passenger||!seat,seat)
     const w=canvas.clientWidth,h=canvas.clientHeight
     const bottom=$('#timeline').offsetHeight?h-$('#timeline').offsetTop+(w<761?100:76):w<761?124:82
     const cut=Math.min(.48,bottom/h+(w<761?0:.02))

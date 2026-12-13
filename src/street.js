@@ -106,8 +106,9 @@ export function addStreet(root,phase,box,put,map){
   }
   for(let z=37;z<470;z+=3){
     if([50,256,372].some(v=>Math.abs(z-v)<8))continue
-    put('crown',0,.46,z,1.33,.66,1.89,rand()>.45?'#69803f':'#5c7541')
-    for(const s of [-1,1])put('leafy',s*.54,.24,z,5.8,1.96,1,'#cfdb9e',Math.PI/2)
+    put('leafy',0,.07,z,2.45,1.75+rand()*.38,1,rand()>.45?'#b7c791':'#c3cd89',.18)
+    put('leafy',0,.11,z,3,1.78+rand()*.32,1,'#bec88e',-.67)
+    for(const s of [-1,1])put('leafy',s*.69,.08,z,5.8,1.77+rand()*.33,1,'#cfdb9e',Math.PI/2)
   }
   // Preserve the access roads through the parking areas.
   map.road([[-401,256],[408,256]],10)

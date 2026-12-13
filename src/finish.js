@@ -1,9 +1,12 @@
+import grip from './assets/grip.webp?url&inline'
+import {batchJeep} from './coachwork.js'
+import profile from './assets/chauffeur.webp?url&inline'
 import * as T from 'three'
 import {random} from './terrain.js'
 
 // One small paint texture for the jeep. Project it in vehicle space so that
 // wear stays fixed to the sheet metal regardless of camera direction.
-export function patina(car){
+export function patina(car,render){
   const rng=random(751),canvas=document.createElement('canvas')
   canvas.width=canvas.height=512
   const c=canvas.getContext('2d')
@@ -25,22 +28,11 @@ export function patina(car){
   const paint=new T.CanvasTexture(canvas)
   paint.colorSpace=T.SRGBColorSpace
   paint.wrapS=paint.wrapT=T.RepeatWrapping
-  const p=new T.Vector3()
-  car.updateMatrixWorld(true)
-  car.traverse(o=>{
-    if(!o.isMesh)return
-    o.receiveShadow=true
-    if(!['505435','606540','eee9cf'].includes(o.material.name))return
-    const vertex=o.geometry.attributes.position,uv=[]
-    for(let i=0;i<vertex.count;i++){
-      p.fromBufferAttribute(vertex,i).applyMatrix4(o.matrixWorld)
-      uv.push(p.x*.77+p.y*.46,p.z*.77+p.y*.42)
-    }
-    o.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-    o.material.map=paint
-    o.material.roughness=.52
-  })
-
+  batchJeep(car,paint)
+  const companion=car.getObjectByName('head').clone()
+  companion.name='passengerHead'
+  companion.position.set(.79,-.012,-.005)
+  car.getObjectByName('officer').add(companion)
   // A faint static sky/road glint avoids a second render pass for the mirror.
   const mirror=document.createElement('canvas')
   mirror.width=mirror.height=128
@@ -63,4 +55,73 @@ export function patina(car){
     disc.position.set(side,1.58,-.413)
     car.add(disc)
   }
+  instruments(car)
+  // From the passenger's fixed eye point we see only the right profile.
+  // Anchor it at the collar, keeping the physical arms and steering wheel.
+  const print=new T.TextureLoader().load(profile,render)
+  print.colorSpace=T.SRGBColorSpace
+  const face=new T.Mesh(new T.PlaneGeometry(.484,.484),new T.MeshBasicMaterial({map:print,alphaTest:.46}))
+  face.rotation.y=Math.PI/2
+  face.position.set(-.307,1.549,.399)
+  face.visible=false
+  car.add(face)
+  // The driver's fingers occlude both sides of the rim. Keep that entire
+  // close-up in one anchored cutout, viewed only from the passenger seat.
+  const hands=new T.TextureLoader().load(grip,render)
+  hands.colorSpace=T.SRGBColorSpace
+  const wheel=new T.Mesh(new T.PlaneGeometry(.413,.46),new T.MeshBasicMaterial({map:hands,alphaTest:.47}))
+  const hub=new T.Vector3(-.398,1.21,.098)
+  const eye=new T.Vector3(.37,1.57,.548)
+  wheel.position.copy(hub).lerp(eye,.12)
+  wheel.lookAt(eye)
+  wheel.translateY(-.008)
+  wheel.visible=false
+  car.add(wheel)
+  return {face,wheel}
+}
+
+function instruments(car){
+  const panel=document.createElement('canvas')
+  panel.width=1024;panel.height=256
+  const c=panel.getContext('2d')
+  const map=new T.CanvasTexture(panel)
+  map.colorSpace=T.SRGBColorSpace
+  const mat=new T.MeshBasicMaterial({map})
+  const inst=new T.InstancedMesh(new T.CircleGeometry(1,32),mat,4)
+  // Bake the needles, numbers, faded ink and reflected sky on the gauge glass.
+  const dial=new T.Object3D()
+  for(const [i,label] of ['FUEL','MPH','OIL','TEMP'].entries()){
+    c.save()
+    c.translate(128+256*i,128)
+    const g=c.createLinearGradient(0,-128,0,118)
+    g.addColorStop(0,'#516660');g.addColorStop(.48,'#283233')
+    g.addColorStop(.49,'#191e1e');g.addColorStop(1,'#30352e')
+    c.fillStyle=g;c.fillRect(-128,-128,256,256)
+    c.textAlign='center';c.textBaseline='middle'
+    c.fillStyle='#e2dabd'
+    for(let j=0;j<=40;j++){
+      const a=(j/40-.5)*4.32
+      c.save();c.rotate(a);c.fillRect(-2,-114,4,j%5===0?20:10);c.restore()
+      if(j%5===0){
+        c.font='bold 19px sans-serif'
+        c.fillText(i===0?(['E','','','','½','','','','F'][j/5]):String(j*[0,2,2,4][i]+(i===3?60:0)),76*Math.sin(a),-76*Math.cos(a))
+      }
+    }
+    c.font='bold 21px sans-serif';c.fillText(label,0,58)
+    c.rotate([.79,-.95,.22,.09][i])
+    c.fillStyle='#d39b60';c.fillRect(-3,-101,6,122)
+    c.beginPath();c.arc(0,0,10,0,7);c.fill();c.restore()
+    const radius=i===1?.06:.043
+    dial.scale.setScalar(radius)
+    dial.position.set(i*.117-.137,1.106,-.15)
+    dial.updateMatrix()
+    inst.setMatrixAt(i,dial.matrix)
+  }
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      vMapUv.x=(vMapUv.x+float(gl_InstanceID))*.25;
+    `)
+  }
+  car.add(inst)
 }
