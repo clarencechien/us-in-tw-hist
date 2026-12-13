@@ -1,3 +1,4 @@
+import {addTownscape} from './townscape.js'
 import * as T from 'three'
 import {height,waterways} from './region.js'
 import {routes,samples,pose,locate} from './routes.js'
@@ -7,11 +8,11 @@ import {asphalt,lawn,canopy,facade,tiledRoof,names,signboard} from './materials.
 function landscape(){
   const group=new T.Group(),r=random(181)
   const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=2048
+  canvas.width=canvas.height=4096
   const c=canvas.getContext('2d')
   const size=32768
-  c.translate(1024,1024)
-  c.scale(1/16,1/16)
+  c.translate(2048,2048)
+  c.scale(1/8,1/8)
   const tones=['#9eaa70','#929c62','#a8aa6b','#b8b476','#919663','#adb074','#978c5d']
   c.fillStyle='#878c59';c.fillRect(-16384,-16384,size,size)
   for(let z=-16384;z<16384;z+=72)for(let x=-16384;x<16384;){
@@ -36,24 +37,45 @@ function landscape(){
     const path=new T.CatmullRomCurve3(p.map(([x,z])=>new T.Vector3(x,0,z))).getPoints(160).map(q=>[q.x,q.z])
     stroke(path,w+65,'#9c9f68');stroke(path,w+32,'#cbbb91');stroke(path,w,'#4e7e81')
   }
-  // Built-up texture at basin scale, with fields still visible in the east.
-  for(let i=0;i<260;i++){
-    const x=r()*3950-1750,z=880+r()*4150
-    for(let j=0;j<46;j++){
-      c.fillStyle=r()<.4?'#957960':'#b2a588'
-      c.fillRect(x+r()*172,z+r()*168,28,17)
-    }
-  }
   for(const points of samples)stroke(points.map(p=>[p.position.x,p.position.z]),24,'#b7aa8f')
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
-  const mat=new T.MeshLambertMaterial({map,vertexColors:true})
+  // Repeat fine paddy bunds across the agricultural lowlands.
+  const plots=document.createElement('canvas')
+  plots.width=plots.height=1024
+  const f=plots.getContext('2d')
+  f.fillStyle='#6f6f6f';f.fillRect(0,0,1024,1024)
+  for(let z=0;z<1024;z+=96){
+    for(let x=0;x<1024;){
+      const w=84+Math.round(r()*145)
+      const gray=175+Math.floor(r()*80)
+      f.fillStyle='rgb('+gray+' '+gray+' '+gray+')'
+      f.fillRect(x+2,z+3,w-3,92)
+      f.fillStyle='#fff6';f.fillRect(x+2,z+3,w-3,2)
+      f.fillStyle='#403f3921'
+      for(let i=9;i<92;i+=7)f.fillRect(x+2,z+i,w-3,1.5)
+      x+=w
+    }
+  }
+  const aoMap=new T.CanvasTexture(plots)
+  aoMap.wrapS=aoMap.wrapT=T.RepeatWrapping
+  aoMap.channel=1
+  const mat=new T.MeshLambertMaterial({map,aoMap,aoMapIntensity:.74,vertexColors:true})
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader='varying float flatland;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\nflatland=1.0-smoothstep(0.0,8.0,position.y);')
+    shader.fragmentShader='varying float flatland;\n'+shader.fragmentShader.replace(
+      '#include <aomap_fragment>',
+      `float fieldTone = mix(1.0, texture2D(aoMap, vAoMapUv).r, flatland * aoMapIntensity * smoothstep(0.0,0.08,diffuseColor.g-diffuseColor.b));
+       reflectedLight.indirectDiffuse *= fieldTone;
+       reflectedLight.directDiffuse *= fieldTone;`)
+  }
   // Tiles keep most out-of-view mountain faces out of street-level rendering.
   const tileSize=1280
   for(let row=-12;row<10;row++)for(let col=-8;col<12;col++){
     if(row>=-1&&row<1&&col>=-1&&col<1)continue
     const res=Math.abs(row)<9&&Math.abs(col)<9?32:12
     const geo=new T.PlaneGeometry(tileSize,tileSize,res,res).rotateX(-Math.PI/2)
-    const {position,uv}=geo.attributes,colors=[]
+    const {position,uv}=geo.attributes,colors=[],detail=[]
     for(let i=0;i<position.count;i++){
       const x=position.getX(i)+(col+.5)*tileSize,z=position.getZ(i)+(row+.5)*tileSize
       let y=height(x,z)
@@ -65,8 +87,10 @@ function landscape(){
       colors.push(shade,shade,shade)
       position.setXYZ(i,x,y-.36,z)
       uv.setXY(i,x/size+.5,.5-z/size)
+      detail.push((x+.15*z)/330,(z-.15*x)/330)
     }
     geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    geo.setAttribute('uv1',new T.Float32BufferAttribute(detail,2))
     geo.computeVertexNormals()
     const mesh=new T.Mesh(geo,mat)
     mesh.receiveShadow=true;group.add(mesh)
@@ -211,6 +235,7 @@ export function neighbourhoods(phase){
     block(2,.88,12,.13,1.77,.13,'#ddd1b5',true)
     block(2,1.65,12,.53,.41,.58,'#41574b',true)
     tree(...at(-10.3+r()*3,0,7+r()*4),8+r()*8,angle+r()*3)
+    panel('brick',0,2.03,-4.825,17.8,3.43)
     if(r()<.66)tree(...at(8.7,0,10+r()*2),5+r()*8,angle+.37)
     for(const s of [-1,1]){
       const n=Math.floor(r()*8)
@@ -220,18 +245,48 @@ export function neighbourhoods(phase){
       }
     }
   }
-  function shop(x,z,y,angle,n){
+  function shop(x,z,y,angle,n,old){
+    const brick=old&&n%3!==0
+    const pier=brick?'#a9593c':'#d5c7a7'
+    const wall=['#caba9e','#ad997a','#958c7e','#c6c1aa','#a7aaa0'][n%5]
     const {block,panel,at}=site(x,z,y,angle)
     const w=10.2,h=7.9
-    block(0,h*.5,0,w,h,10,'#baa989')
+    block(0,h*.5,-1,w,h,12,wall)
+    panel('arcade',0,3.98,-7.05,w,7.92,'#cfbfa3')
+    const top=h+(n%6===0&&phase>=2?3.55:0)
+    if(top>h){
+      block(0,9.67,-1,w,3.55,12,wall)
+      for(let i=-1;i<=1;i++){
+        block(i*3.16,9.72,5.03,2.47,2.26,.19,'#4d5750')
+        block(i*3.16,9.72,5.17,.09,2.26,.13,'#d6caae',true)
+      }
+      block(0,8.16,5.48,w,.31,1.45,pier)
+    }
+    if(brick||n%4===2){
+      for(const s of [-1,1]){
+        block(0,top+.88,s*3.2-1,w+.15,.24,6.92,'#82503a',false,s*.28)
+        panel('tile',0,top+1.03,s*3.2-1,w+.14,6.82,'#e6d1bb',s*.28-Math.PI/2)
+      }
+      block(0,top+1.93,-1,w+.2,.31,.32,'#754832')
+    }else if(n%4!==0){
+      block(n%2?2:-2,top+1.31,-3.9,4.3,2.11,4.24,wall)
+      block(n%2?2:-2,top+2.42,-3.9,4.57,.19,4.55,'#bbb5a2')
+    }
+    block(0,top+.49,5.31,w,.96,.53,pier)
+    block(0,top+.98,5.31,w+.12,.17,.69,'#e3d6be')
+    if(brick){
+      block(0,top+1.36,5.31,5,.85,.53,pier)
+      block(0,top+1.9,5.31,3.5,.28,.61,'#dcc297')
+      for(const side of [-1,1])block(side*4.8,6.1,5.15,.65,4.94,.52,pier)
+    }
     panel('arcade',0,3.98,5.04,w,7.92,['#fff2d9','#d4d3c7','#fffbf3','#fff7ed'][n%4])
-    block(0,8.16,0,w+.18,.44,10.7,'#beb298')
+    block(0,top+.16,-1,w+.18,.44,12.7,wall)
     block(0,7.76,5.3,w,.24,.85,'#e7dac0',true)
     block(0,3.67,6.28,w+.1,.28,2.7,'#b5a98e',true)
     const tint=['#943b25','#2a4b42','#5a3330','#263e48'][n%4]
     block(0,4.36,6.96,w,1.29,.52,tint,true)
     block(0,.175,6.21,w,.31,3.21,'#b1a892',true)
-    for(const d of [-4.77,4.77])block(d,1.85,7.31,.45,3.65,.46,'#d5c7a7',true)
+    for(const d of [-4.77,4.77])block(d,1.85,7.31,.45,3.65,.46,pier,true)
     if(phase>=1){
       const title=names[n%names.length]
       sign(title,'',...at(0,4.36,7.246),w-.07,1.26,angle,tint)
@@ -244,7 +299,12 @@ export function neighbourhoods(phase){
   }
   function cottage(x,z,y,angle,scale=1){
     const {block,panel}=site(x,z,y,angle)
-    block(0,1.92,0,12*scale,3.85,8,'#d1bd96')
+    block(0,1.92,0,12*scale,3.85,8,scale>2?'#a05c45':'#d1bd96')
+    if(scale>2){
+      for(const side of [-1,1])for(let i=-1;i<=1;i++){
+        panel('brick',i*scale*4,1.98,side*4.04,scale*4,3.74)
+      }
+    }
     for(const s of [-1,1]){
       block(0,4.15,s*2.28,13*scale,.26,4.93,'#925840',false,s*.31)
       panel('tile',0,4.29,s*2.28,13*scale,4.95,'#f5ebda',s*.31-Math.PI/2)
@@ -252,6 +312,21 @@ export function neighbourhoods(phase){
     }
     block(0,1.3,4.07,2.11,2.69,.2,'#624634',true)
     block(0,4.96,0,13*scale,.27,.34,'#773e2d')
+  }
+  // Parked saloons stay outside the travelled lanes.
+  const traffic=random(489)
+  function parked(x,y,z,yaw){
+    const {block}=site(x,z,y,yaw)
+    const paint=['#57463f','#b3b4a3','#802f20','#ded7bd','#304948','#454449'][Math.floor(traffic()*6)]
+    const roof=traffic()<.42?'#e3d9be':paint
+    block(0,.76,0,1.83,.84,4.61,paint,true)
+    block(0,1.39,.19,1.69,.54,2.48,'#344443',true)
+    block(0,1.69,.19,1.78,.15,2.57,roof,true)
+    for(const s of [-1,1]){
+      block(0,.59,s*2.32,1.89,.17,.14,'#d0cfc2',true)
+      block(s*.894,1.38,.12,.08,.62,.11,paint,true)
+      for(const k of [-1,1])block(s*.88,.42,1.46*k,.22,.6,.73,'#2b2c29',true)
+    }
   }
   function reserved(x,z){
     return Math.abs(z-2472)<35&&Math.abs(x-8320)<32 ||
@@ -279,7 +354,17 @@ export function neighbourhoods(phase){
         if(q&&q.index!==id&&q.gap<q.half+12)continue
         if(reserved(b.x,b.z))continue
         if(homes&&phase>=4)dorm(b.x,b.z,b.y,angle)
-        else if(shops)shop(b.x,b.z,b.y,angle,Math.floor(r()*100))
+        else if(shops){
+          // Break long terraces at lanes and leave courtyards behind the shopfront.
+          if((Math.floor(d/step)+side*3)%9===0){
+            const lane=site(b.x,b.z,b.y,angle)
+            lane.block(0,.069,-11,6,.075,36,'#a09884')
+            tree(...lane.at(-4,0,-6),11+r()*5,angle)
+          }else{
+            shop(b.x,b.z,b.y,angle,Math.floor(r()*100),kind==='old')
+            if(r()<.57)tree(...site(b.x,b.z,b.y,angle).at(-3,0,-11),9+r()*8,angle)
+          }
+        }
         else if(!hill&&r()<(dense?.62:phase>=2?.36:.18))cottage(b.x,b.z,b.y,angle)
         else tree(b.x,b.y,b.z,9+r()*11,angle)
         if(dense&&!homes&&r()<.33){
@@ -292,6 +377,12 @@ export function neighbourhoods(phase){
         }
       }
       d+=step
+    }
+    if(phase>=2&&(kind==='city'||kind==='old'))for(let d=45;d<length-25;d+=44+traffic()*85){
+      const side=traffic()<.5?-1:1
+      const {position:p,yaw}=pose(id,d,side*(width*.5+1.28))
+      if(reserved(p.x,p.z)||locate(p.x,p.z,22)?.index!==id||Math.max(Math.abs(p.x),Math.abs(p.z))<1150)continue
+      parked(p.x,p.y+.12,p.z,yaw)
     }
     for(let d=24;d<length-40;d+=hill?50:39){
       const p=pose(id,d,width/2+1.12)
@@ -311,6 +402,18 @@ export function neighbourhoods(phase){
     }
   }
 
+  // A second row of garden plots on the plateau, behind the street fronts.
+  if(phase>=4)for(const z of [-7051,-6922])for(const x of [1860,1891,1922,1953,1984,2015,2046,2156,2187,2218,2249,2280,2311,2342,2373]){
+    if(locate(x,z,32))continue
+    dorm(x,z,347,z<-7000?0:Math.PI)
+  }
+  // A sheltered rest stop on the inside of the bend at the park.
+  const lodge=site(1916,-9030,ground(1916,-9030),.95)
+  lodge.block(0,-1.4,0,24,4.3,16,'#9c8e78')
+  lodge.block(0,3.21,0,20,5.08,11,'#9e7b52')
+  lodge.panel('arcade',0,3.18,5.54,19.92,4.85)
+  for(const s of [-1,1])lodge.block(0,6.63,s*3.48,24,.46,7.68,'#5d5042',false,s*.32)
+  sign(phase<2?'草 山 公 園':'陽 明 山 公 園','',...lodge.at(0,5.21,6.1),11,1.45,.95,'#395141')
   // Groves around the residential terraces and on the approach to the park.
   const grove=random(1996)
   for(let i=0;i<6000;i++){
@@ -321,16 +424,7 @@ export function neighbourhoods(phase){
     const rise=grove()*12+13
     tree(x,y-3,z,rise,grove()*3.14)
   }
-  // Small-scale built form in the basin. Omit modern towers.
-  for(let i=0;i<15400;i++){
-    const x=r()*6600-2020,z=820+r()*5350
-    if(z<1190&&Math.abs(x)<1270||x>1640&&z<1700||height(x,z)>3||x>2080&&r()>.36)continue
-    if(reserved(x,z)||locate(x,z,44)||Math.abs(z-900)<115&&x>1650)continue
-    if(phase<2&&x>1340)continue
-    const w=8+r()*13,d=12+r()*14,h=3+r()*(phase>=3?9:5)
-    box(x,h/2-.38,z,w,h,d,'#c6b798')
-    box(x,h-.36,z,w+.6,.69,d+.6,r()<.56?'#965c41':'#8a8272')
-  }
+  addTownscape(root,phase)
   // Railway halt, low village roofs, university entrance and hot-spring inns.
   const stop=site(8320,2472,0,Math.PI)
   stop.block(0,2.5,0,32,5,16,'#c5ad8b')
@@ -342,15 +436,54 @@ export function neighbourhoods(phase){
     const x=-1880+i*53,z=-6865-i*3,y=ground(x,z)
     const inn=site(x,z,y,0)
     inn.block(0,3.45,0,40,7.12,16,'#927251')
+    if(i===2){
+      const bath=site(x,z+17,y,0)
+      bath.block(0,2,0,27,4.1,18,'#ae5537')
+      bath.block(0,6,0,27,4,18,'#805737')
+      for(let j=-3;j<=3;j++){
+        bath.block(j*3.74,2,9.01,1.94,2.95,.22,'#514735')
+        bath.block(j*3.74,6,9.01,2.46,3.1,.22,'#dbc99d')
+        bath.block(j*3.74,6,9.16,2.12,2.88,.22,'#49514c')
+      }
+      for(const s of [-1,1])bath.block(0,9.55,s*5,30,.48,11,'#504a41',false,s*.34)
+      continue
+    }
     for(let j=0;j<4;j++)inn.panel('arcade',j*10-15,3.51,8.04,9.96,6.92,'#c4ad8c')
     for(const s of [-1,1])inn.block(0,8.2,s*4.45,43,.38,10,'#55514a',false,s*.29)
-    sign('溫 泉 旅 館','',x,3.71,z+8.4,12,1.55,0,'#743e29')
+    sign('溫 泉 旅 館','',x,y+3.71,z+8.4,12,1.55,0,'#743e29')
   }
-  if(phase>=2)for(let row=0;row<5;row++)for(let col=0;col<6;col++)
-    cottage(3560+col*29,4800+row*18,0,Math.PI,2.18)
+  if(phase>=2){
+    for(let row=0;row<5;row++){
+      const z=4800+row*18
+      box(3633,.016,z-8,188,.13,4.2,'#b5a47f')
+      for(let col=0;col<6;col++){
+        const x=3560+col*29
+        cottage(x,z,0,Math.PI,2.18)
+        if((row+col)%3===1)tree(x-11,0,z-5.8,7+r()*5,.56)
+        box(x,.8,z+5.3,24,1.75,.29,'#9b593b')
+      }
+    }
+    for(const x of [3540,3727])box(x,.025,4813,5,.14,128,'#b5a47f')
+  }
   for(let row=0;row<4;row++)for(let col=0;col<3;col++){
     const x=1000+col*59,z=6030+row*56
     if(!locate(x,z,42))cottage(x,z,0,-.08,3.3)
+    for(const side of [-1,1])tree(x+24*side,0,z+13,11+r()*5,.7)
+    box(x,.006,z+19,59,.11,5,'#aaa087')
+  }
+  // Campus walk with palms and brick teaching wings.
+  box(1073,.04,6307,213,.18,11,'#a59b83')
+  for(const side of [-1,1]){
+    for(let j=0;j<14;j++){
+      const x=974+15*j,z=6307+side*10,h=12+r()*6
+      box(x,h*.5,z,.56,h,.56,'#725a41')
+      for(let k=0;k<9;k++)box(x+1.85*Math.sin(k*.7),h,z+1.85*Math.cos(k*.7),1.34,.53,4.9,'#586c32',k*.7,.33)
+    }
+    const wing=site(1080,6307+side*43,0,side>0?Math.PI:0)
+    wing.block(0,4.3,0,112,9,15,'#9f5134')
+    for(let i=-5;i<=5;i++)for(const s of [-1,1])
+      wing.panel('arcade',i*10,4.4,7.52*s,9.8,8.55,'#d6a585')
+    for(const s of [-1,1])wing.block(0,9.95,s*4.22,115,.47,9.36,'#5f5650',false,s*.32)
   }
   // Distinct silhouettes for the station, North Gate, temple, and airfield.
   // Taipei Public Hall, interpreted low wings, central entrance and tower.
@@ -379,7 +512,33 @@ export function neighbourhoods(phase){
     station.block(i*6-2.69,5.65,29.68,.75,11.3,1.26,'#e5d4b1')
   }
   sign(phase?'臺 北 車 站':'臺 北 驛','',-668,14.26,29.9+3011,33,4.3,0,'#5c4b33')
-  for(let i=0;i<4;i++)box(-668,0,2926+i*12,1030,.66,4,'#564f45')
+  box(-668,.03,3068,247,.34,53,'#9e9885')
+  for(const s of [-1,1]){
+    for(let i=0;i<8;i++)tree(-668+s*(33+11*i),0,3088,8+r()*5)
+    station.block(s*66,6.1,31,51,.57,9,'#a79e8a')
+    for(let j=0;j<6;j++)station.block(s*(42+9*j),3.03,34,.66,6.05,.62,'#cfc0a5')
+  }
+  if(phase>=2)for(let i=-12;i<=12;i++){
+    if(traffic()<.78)parked(-668+i*7.31,.24,3078,.43)
+  }
+  station.block(0,7.2,36,46,.81,15,'#beb9a5')
+  station.block(0,19.37,9,47,.79,41,'#bab4a2')
+  for(let i=0;i<4;i++){
+    const z=2926+i*12
+    box(-668,0,z,1030,.66,4,'#564f45')
+    for(const s of [-1,1])box(-668,.38,z+s*.77,1030,.19,.14,'#b0ab9f')
+    if(i%2===0){
+      box(-668,.46,z+6,305,1,7.3,'#aca58f')
+      for(let j=-10;j<=10;j++)box(-668+14*j,3,z+6,.5,5.6,.64,'#564938')
+      for(const s of [-1,1])box(-668,5.76,z+6+s*2.28,299,.38,5,'#767575',0,s*.16)
+    }
+  }
+  for(let i=0;i<7;i++){
+    const car=site(-730+i*21,2938,0,0)
+    car.block(0,2.21,0,20,3.72,3.16,'#5d372c')
+    car.block(0,4.24,0,20.35,.61,3.32,'#b1a388')
+    for(let j=-6;j<=6;j++)car.block(1.42*j,2.98,0,1.08,1.26,3.31,'#343831')
+  }
   const gate=site(-1433,3138,0,.12)
   gate.block(0,3.5,0,24,7.5,12,'#75685b')
   gate.block(0,4,6.1,5,8,.5,'#352b21')
@@ -394,6 +553,21 @@ export function neighbourhoods(phase){
   box(2850,.33,900,2180,.38,59,'#8b897b',.047)
   for(let i=0;i<43;i++)box(1820+i*48,.57,949-i*2.26,25,.05,1.25,'#e9e0c7',.047)
   for(let i=0;i<5;i++)cottage(2730+60*i,1170,.06,0,3)
+  const terminal=site(2890,1203,0,0)
+  terminal.block(0,4,0,93,8.4,21,'#c4b795')
+  terminal.block(0,8.42,0,96,.65,23,'#ada696')
+  for(let i=-9;i<=9;i++)terminal.block(i*4.7,4.13,10.5,3.5,6.1,.55,'#484d49')
+  terminal.block(0,14,0,11,12,11,'#d2c8ab')
+  terminal.block(0,20,0,14,3.46,14,'#475454')
+  terminal.block(0,21.91,0,15,.64,15,'#dcd3b7')
+  // Field apron, hangars and taxiway south of the runway.
+  box(2855,.015,1103,712,.31,74,'#958f7e')
+  for(const x of [2580,3170])box(x,.03,1010,29,.32,147,'#958f7e')
+  for(const x of [2550,2626,3100,3176]){
+    box(x,6.01,1172,67,12.45,51,'#a5a69b')
+    box(x,5.43,1146,61,10.83,.7,'#4c524f')
+    for(const s of [-1,1])box(x,14.22,1172+s*13.11,70,.67,27.64,'#888b83',0,s*.17)
+  }
   if(phase===5){
     sign('U.S. NAVY EXCHANGE','',344,6.3,222.36,55,3.4,0,'#234745')
     for(let i=0;i<16;i++)box(277+i*8.95,3.3,222.94,.57,6.6,.68,'#ede3ce')

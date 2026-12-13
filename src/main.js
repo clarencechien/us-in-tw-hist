@@ -107,7 +107,6 @@ scene.add(base,sun.target)
 const shadowCenter=new T.Vector3(0,0,0)
 function drawWorld(){
   const anchor=ride.active?camera.position:controls.target
-  const far=Math.hypot(anchor.x,anchor.z)>2100
   const height=camera.position.y-anchor.y
   const radius=ride.active?146:Math.min(1500,Math.max(580,height*1.6))
   if(shadowCenter.distanceTo(anchor)>radius*.39||Math.abs(sun.shadow.camera.right-radius)>radius*.3){
@@ -123,7 +122,8 @@ function drawWorld(){
   scene.fog.density=ride.active?(anchor.y>130?.00172:.00126):Math.min(.00056,1.45/Math.max(height,1))
   sky.scale.setScalar(Math.max(1,(height+3900)/5100))
   sky.position.copy(camera.position)
-  model.visible=!far||height>1000
+  // Keep the central terrain tile visible across district boundaries.
+  model.visible=Math.hypot(camera.position.x,camera.position.z)<limit+1811
   for(const m of city.children){
     const d=m.userData.distance
     if(!d)continue

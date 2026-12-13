@@ -4,6 +4,12 @@
 
 以 Three.js 重建從中山北路三段向北眺望基隆河、圓山與劍潭山的斜航拍視角。預設開啟 1960 年代。點選時間軸的八個節點，從同一位置回看戰前與戰後。右上「底片」可切換暖色、暗角與顆粒，模擬老照片的色調。所有場景均為 3D 情境重建。
 
+## 臺北盆地街廓
+
+以聚落中心、鐵路、河岸與主要道路安排街廓，大稻埕、艋舺和城內採連棟街屋，往東逐漸過渡到平房、廠房和田地。天母與山仔后保留庭院，陽明山上以林地為主。1960 年代場景在圓山以外的街廓生成約 10 萬個建築量體，戰時約 5.5 萬個。這是場景設計值，不能當作歷史戶數或逐棟普查資料。
+
+![士林街、天母與內湖同一鏡位的街廓更新前後對照](streets.jpg)
+
 ## 播放全市導覽
 
 按下方「播放導覽」就會從圓山上空出發。1960 年代的航拍導覽共有 20 站，涵蓋現今臺北 12 區，以原速播放約 3 分鐘。地圖虛線代表航拍順序。1955 年以前的路線略過兩處美軍宿舍，保留 18 站。
@@ -20,7 +26,7 @@
 - **看街景**　拖曳環視，按準星回正。「駕駛座」切換視角。結束漫遊可從空中繼續看當地地形。1944 年與 1945 年隱藏美軍吉普車，改用沿街視角。
 - **自動巡遊**　沿選取的路線前行，按煞車停止。由中山北路向北會接續士林與天母段。在士林街可按「轉入仰德大道」上陽明山，在山仔后轉入宿舍區。也可以用選單切換路線，跳到沿途地點或拖曳滑桿前往路段中的任意位置。
 
-以現今臺北 12 個行政區的代表地點為導覽範圍，37 條示意路線在模型中合計約 150 公里。地區與路線選單部分使用現代通稱，方便定位。道路分布、街屋、招牌、車輛和行程皆有推估，未逐巷重建。郊區採較低密度的聚落、田地和林地，街道細節集中在圓山、舊城、天母和山仔后。
+以現今臺北 12 個行政區的代表地點為導覽範圍，37 條示意路線在模型中合計約 150 公里。地區與路線選單部分使用現代通稱，方便定位。道路分布、街屋、招牌、車輛和行程皆有推估，未逐巷重建。街廓內的小巷供觀景，吉普車可行駛的範圍以導覽圖上的 37 條路線為準。
 
 ## 開啟與開發
 
@@ -61,6 +67,7 @@ npm run build
 | 查閱資料 | 用在模型或時間軸的哪一部分 |
 | --- | --- |
 | [駐臺美軍鏡頭下1950-60年代的臺灣](https://matters.news/@ecthelion1993/%E9%A7%90%E8%87%BA%E7%BE%8E%E8%BB%8D%E9%8F%A1%E9%A0%AD%E4%B8%8B1950-60%E5%B9%B4%E4%BB%A3%E7%9A%84%E8%87%BA%E7%81%A3-bafyreiavals4w25quexryd62phbmslpwykt3onaudabwch6wml4emeoqma) | 透過[文章存檔](https://github.com/NodeBE4/teahouse/blob/HEAD/_posts/2021-10-12-駐臺美軍鏡頭下1950-60年代的臺灣.md)閱讀 Richard Thompson 與 Jack Hornbeck 的街景圖說。海軍販賣部英文店名與店前停車場參考後者，未能比對照片原片。 |
+| [迪化街十連棟](https://github.com/learnresearcher/taipei-image-map/blob/c2852f8def687ee5e50f9610b70619d695961aa8/Taipei/Datong/延平地區/迪化街十連棟/20250130十連棟與迪化街景.jpg)、[剝皮寮](https://github.com/learnresearcher/taipei-image-map/blob/c2852f8def687ee5e50f9610b70619d695961aa8/Taipei/Wanhua/龍山地區/剝皮寮/20220909騎樓紅磚立柱.jpg)、[北投溫泉博物館](https://github.com/learnresearcher/taipei-image-map/blob/c2852f8def687ee5e50f9610b70619d695961aa8/Image/20220319溫泉博物館.jpg)、[四四南村](https://github.com/learnresearcher/taipei-image-map/blob/c2852f8def687ee5e50f9610b70619d695961aa8/Taipei/Xinyi/三張犁地區/四四南村/20240101紅磚牆.jpg) | 北市影像地圖近年照片，參考街屋輪廓、騎樓磚柱、浴場的木造樓層與眷舍窗框。未使用照片作為貼圖。 |
 | [山仔后美軍眷區](https://github.com/learnresearcher/taipei-image-map/blob/c2852f8def687ee5e50f9610b70619d695961aa8/Subdistrict/Shilin/Yangmingshan-Shilin/山仔后美軍眷區.html) | 近年現場照片用於比對單層眷舍、低斜屋頂、紅磚牆、窗框、庭院與街廓。天母以相似房型示意。 |
 | [1944 航照索引](https://github.com/cypresswoo/liugong_canal_map/blob/HEAD/tools/build_layers.py) | 查得 Taipei_aerialphoto_1944 圖層名，未取得圖磚。未按該年航照校正建物。 |
 | [NASA／USGS SRTM3，AllenAI 鏡像](https://huggingface.co/datasets/allenai/srtm-global-void-filled) | 2000 年現代地貌，格距約 90 公尺。壓低盆地屋頂雜訊，手工整平道路與山區住宅臺地。 |
@@ -95,6 +102,8 @@ python3 tools/elevation.py SRTM3N24E121V2.tif SRTM3N25E121V2.tif
 - `src/atlas.js` 站點選擇、導覽路線圖與駕車小地圖。
 - `src/tour.js`、`src/player.js` 航拍站點、鏡頭取景、計時與播放控制。
 - `test/tour.test.js` 各年代導覽站點、歷史鏡頭與播放進度測試。
+- `src/blocks.js` 與 `src/townscape.js` 聚落形狀、分區密度、街廓、屋頂、外牆與植被。
+- `test/blocks.test.js` 檢查車道及河岸淨空、街區覆蓋與年代差異。
 - `src/city.js` 道路、宿舍、街屋及街區地標。
 - `src/materials.js` 與 `src/film.js` 路面、磚牆、店招、樹冠及底片效果。
 

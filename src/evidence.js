@@ -13,6 +13,12 @@ export const sources={
     url:'https://github.com/learnresearcher/taipei-image-map/blob/c2852f8def687ee5e50f9610b70619d695961aa8/Subdistrict/Shilin/Yangmingshan-Shilin/山仔后美軍眷區.html',
     text:'對照現存 C 區住宅的近年照片，重建單層紅磚牆、低斜屋頂、白色分格窗與草坪。天母借用相似房型。房屋位置、棟數和入住年份尚待比對原始圖紙。'
   },
+  town:{
+    title:'臺北街屋、浴場與眷村的外觀',
+    label:'北市影像地圖，現存建物照片集',
+    url:'https://github.com/learnresearcher/taipei-image-map/tree/c2852f8def687ee5e50f9610b70619d695961aa8',
+    text:'比對迪化街十連棟、剝皮寮的磚柱、北投溫泉博物館和四四南村的紅磚牆等近年照片。用來推估牆面、窗格和屋瓦。全市街廓按聚落位置與年代分布生成，建物數量、街巷走向及店名未經逐戶核對。'
+  },
   terrain:{
     title:'臺北盆地與陽明山地勢',
     label:'SRTM3 雷達高程資料，AllenAI 公開鏡像',
@@ -68,9 +74,10 @@ export const sources={
     text:'參考早期兩層樓的描述及航拍照片中的低矮輪廓。主體採兩層，兩翼的出現時間和外觀為示意。'
   }
 }
-export const years=[['aerial','hotel','bridge'],['surrender'],['surrender'],['surrender'],['chase'],['hotel'],['command','maag','housing'],['visit','bridge','photos','housing','terrain']]
+export const years=[['aerial','hotel','bridge'],['surrender'],['surrender'],['surrender'],['chase'],['hotel'],['command','maag','housing'],['visit','bridge','photos','housing','town','terrain']]
 export function referenceFor(name){
   if(/宿舍|山仔后|長春街/.test(name))return 'housing'
+  if(/北投溫泉|四四南村|大稻埕|西門町/.test(name))return 'town'
   if(/海軍販賣/.test(name))return 'photos'
   if(/公會堂|中山堂/.test(name))return 'surrender'
   if(/陽明山公園|草山公園/.test(name))return 'terrain'
