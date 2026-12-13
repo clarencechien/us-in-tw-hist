@@ -48,6 +48,7 @@ def ring(p,r,t,c,rot):
 def roundpart(p,scale,c):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=10,location=p)
     bpy.context.object.scale=scale
+    for polygon in bpy.context.object.data.polygons:polygon.use_smooth=True
     return add(c)
 
 # Frame, floors, folded sheet steel, tailgate, hood and grille
@@ -109,19 +110,54 @@ mesh.materials.append(paint('eee9cf'))
 
 group='driver'
 skin='bb8762'
-roundpart((-.395,-.414,1.128),(.239,.16,.358),drab)
-rod((-.395,-.415,1.39),(-.395,-.415,1.53),.077,skin)
-roundpart((-.395,-.411,1.597),(.119,.132,.159),skin)
-roundpart((-.395,-.46,1.632),(.123,.098,.137),'44382f')
-roundpart((-.395,-.419,1.707),(.15,.156,.097),olive)
-roundpart((-.395,-.293,1.684),(.134,.107,.018),drab)
+# Seated chauffeur, profiled for the passenger looking across at him.
+x0=-.395
+hair='332b24'
+shirt='52563b'
+roundpart((x0,-.414,1.105),(.234,.164,.331),shirt)
+roundpart((x0,-.408,1.3),(.244,.151,.105),shirt)
+rod((x0,-.421,1.33),(x0,-.398,1.536),.076,skin,24)
+roundpart((x0,-.433,1.403),(.127,.096,.048),drab)
+# The chin and cheeks overlap the cranium, with hair over the nape.
+roundpart((x0,-.404,1.59),(.109,.132,.145),skin)
+roundpart((x0,-.359,1.538),(.096,.099,.092),skin)
+roundpart((x0,-.305,1.492),(.066,.049,.045),skin)
+roundpart((x0,-.279,1.564),(.022,.036,.043),'b7805c')
+roundpart((x0,-.254,1.553),(.019,.024,.014),'b7805c')
+roundpart((x0,-.261,1.515),(.038,.01,.006),'874e3c')
+roundpart((x0,-.466,1.605),(.114,.087,.138),hair)
+roundpart((x0,-.411,1.67),(.114,.139,.086),hair)
+# Short bill and stitched band of the fatigue cap
+roundpart((x0,-.415,1.708),(.129,.156,.078),olive)
+roundpart((x0,-.415,1.671),(.133,.164,.035),drab)
+roundpart((x0,-.271,1.656),(.128,.113,.014),olive)
+roundpart((x0,-.414,1.782),(.015,.015,.007),drab)
 for s in (-1,1):
-    a=(-.395+s*.199,-.421,1.31)
-    b=(-.395+s*.27,-.238,1.088)
-    c=(-.395+s*.178,-.081,1.253)
-    rod(a,b,.078,drab);roundpart(a,(.078,)*3,drab)
-    rod(b,c,.054,skin);roundpart(c,(.054,)*3,skin)
-    rod((-.395+s*.113,-.388,.864),(-.395+s*.133,.04,.915),.099,drab)
+    def pt(a,b,c):return (x0+s*a,b,c)
+    roundpart(pt(.105,-.421,1.564),(.019,.032,.045),skin)
+    roundpart(pt(.121,-.415,1.565),(.005,.015,.027),'955e45')
+    roundpart(pt(.104,-.392,1.622),(.008,.03,.048),hair)
+    # Tinted lenses and wire temples
+    roundpart(pt(.053,-.276,1.594),(.055,.012,.039),black)
+    roundpart(pt(.053,-.271,1.596),(.05,.012,.033),'374244')
+    rod(pt(.103,-.28,1.607),pt(.114,-.444,1.601),.004,black,8)
+    rod(pt(.006,-.269,1.604),pt(.048,-.269,1.611),.003,metal,8)
+    rod(pt(.087,-.4,1.39),pt(.202,-.41,1.366),.022,olive)
+    a=pt(.193,-.409,1.292)
+    b=pt(.249,-.23,1.078)
+    cuff=pt(.235,-.278,1.14)
+    c=pt(.169,-.069,1.264)
+    roundpart(a,(.084,.083,.089),shirt)
+    rod(a,cuff,.077,shirt)
+    rod(cuff,pt(.24,-.264,1.12),.081,drab)
+    rod(cuff,b,.058,skin)
+    roundpart(b,(.058,.06,.059),skin)
+    rod(b,c,.047,skin)
+    roundpart(c,(.05,.053,.05),skin)
+    for i in range(4):
+        roundpart(pt(.166-i*.008,-.036,1.239+i*.015),(.029,.018,.01),'ba845f')
+    roundpart(pt(.143,-.079,1.257),(.02,.035,.024),skin)
+    rod(pt(.113,-.388,.864),pt(.133,.04,.915),.099,drab)
 
 # Individually parented wheels with raised treads
 centers={}

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import jeep from './assets/jeep.glb?url&inline'
+import {patina} from './finish.js'
 import {radar} from './atlas.js'
 import {routeLabel,driveStep,roadY,lane,nearest,pose,routes} from './routes.js'
 import {ground} from './terrain.js'
@@ -10,17 +11,18 @@ const $=q=>document.querySelector(q)
 const clamp=T.MathUtils.clamp
 const v=(...coords)=>new T.Vector3(...coords)
 const codes=['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
-export function driveMode({scene,camera,controls,render,stopTime,close,resetSize}){
+export function driveMode({scene,camera,controls,render,stopTime,close,resetSize,quality}){
   let active=false,phase=5,index=0,distance=102,offset=0,speed=0,automatic=false
-  let manual=null,stopList=[]
+  let manual=null,stopList=[],routeSign=1,passenger=false
   function carState(){
     if(manual)return manual
-    const {position:p,yaw:heading}=pose(index,distance,lane(index,distance,0,phase))
-    return {x:p.x,z:p.z,heading,index,distance}
+    const {position:p,yaw:heading}=pose(index,distance,routeSign*lane(index,distance,0,phase))
+    return {x:p.x,z:p.z,heading:heading+(routeSign<0?Math.PI:0),index,distance}
   }
   function startAt(x,z){
     brake()
     const spot=nearest({x,z},phase)
+    routeSign=1
     index=spot.index
     distance=spot.distance
     manual=viewTarget=null
@@ -47,18 +49,23 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   shadow.rotation.x=-Math.PI/2
   shadow.position.set(.12,.046,.12)
   vehicle.add(shadow)
-  new GLTFLoader().load(jeep,({scene:mesh})=>{
+  const ready=new GLTFLoader().loadAsync(jeep).then(({scene:mesh})=>{
     car=mesh
     vehicle.add(car)
     for(let i=0;i<4;i++)wheels.push(car.getObjectByName('wheel'+i))
-    car.traverse(obj=>{if(obj.isMesh)obj.receiveShadow=true})
-    if(active)render()
-  },undefined,()=>{
+    patina(car)
+    render()
+  }).catch(()=>{
     $('#driveTip').textContent='車輛模型無法載入，仍可使用沿街視角。'
     cockpit=true
-    if(active)render()
+    render()
   })
 
+  $('#showDates').onclick=()=>{
+    const open=document.body.classList.toggle('driveDates')
+    $('#showDates').setAttribute('aria-expanded',open)
+    render()
+  }
   function updateRoute(){
     const road=$('#road')
     road.replaceChildren()
@@ -80,13 +87,21 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     automatic=on
     $('#cruise').setAttribute('aria-pressed',on)
     $('#cruise').textContent=on?'暫停巡遊':'自動巡遊'
-    if(on){manual=viewTarget=null;yaw=pitch=0}
+    if(on){
+      passenger=true
+      $('#seat').textContent=cockpit?'跟車視角':'軍官座'
+      const angle=pose(index,distance).yaw
+      if(manual)routeSign=Math.cos(manual.heading-angle)<0?-1:1
+      manual=viewTarget=null
+      yaw=pitch=0
+    }
   }
   function brake(){
     held.clear()
     speed=0
     auto(false)
     last=0
+    quality(null)
     cancelAnimationFrame(frame)
     if(active)render()
   }
@@ -105,6 +120,8 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     close()
     phase=value
     active=true
+    passenger=false
+    $('#seat').textContent=cockpit?'跟車視角':'駕駛座'
     controls.enabled=false
     document.body.classList.add('driving')
     $('#ride').hidden=false
@@ -122,7 +139,8 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     vehicle.visible=false
     viewTarget=null
     drag=null
-    document.body.classList.remove('driving')
+    document.body.classList.remove('driving','driveDates')
+    $('#showDates').setAttribute('aria-expanded',false)
     $('#ride').hidden=true
     $('#drive').setAttribute('aria-pressed',false)
     $('#drive').lastChild.textContent='駕車漫遊'
@@ -133,6 +151,7 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     brake()
     manual=null
     const p=nearest(point,phase)
+    routeSign=1
     index=p.index
     distance=p.distance
     offset=yaw=pitch=0
@@ -141,6 +160,61 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     $('#stop').value=String(stops.findIndex(s=>s.point===point))
     render()
   }
+  // The film and free drive share one vehicle, wheel transforms and road surface.
+  function takeWheel(state){
+    brake()
+    index=state.index
+    distance=state.distance
+    manual={...state}
+    cockpit=state.seat
+    viewTarget=null
+    yaw=pitch=0
+    $('#seat').textContent=cockpit?'跟車視角':'駕駛座'
+    updateRoute()
+    render()
+  }
+  function shoot(state,home,reduced){
+    const {x,z,heading,slope,d,lift,seat}=state
+    const w=canvas.clientWidth,h=canvas.clientHeight
+    const y=roadY(x,z)
+    vehicle.visible=lift<.38
+    vehicle.position.set(x,y,z)
+    vehicle.rotation.set(slope,heading,0,'YXZ')
+    if(car)car.getObjectByName('driver').visible=true
+    for(const wheel of wheels)wheel.rotation.x=-d/.39
+    const motion=reduced?0:Math.min(1,state.speed/8)
+    const swing=(Math.sin(d*.056)*.022+Math.sin(d*.017)*.046)*motion
+    const bob=(Math.sin(d*1.6)*.004+Math.sin(d*.44)*.009)*motion
+    // Front right officer's seat. A short glance towards the driver settles
+    // on the road. The wheel and the chauffeur stay on the left.
+    const glance=seat&&!reduced&&!state.yaw?.49*(1-T.MathUtils.smoothstep(state.time,0,4)):0
+    const gaze=heading+state.yaw+swing+glance+(seat?.055:0)
+    const direction=v(-Math.sin(gaze),0,-Math.cos(gaze))
+    const angle=state.pitch+slope+(seat?-.073:-.16)
+    const eye=seat?v(.37,1.57+bob,.548):v(0,2.55+bob,w<760?7.9:6.7)
+    camera.position.copy(eye.applyQuaternion(vehicle.quaternion)).add(vehicle.position)
+    const target=camera.position.clone().addScaledVector(direction,36)
+    target.y+=Math.tan(angle)*36
+    const ease=T.MathUtils.smoothstep(lift,0,1)
+    const climb=T.MathUtils.smoothstep(lift,0,.31)
+    // Rise on the bridge before tracking back, banking across the river to
+    // the north-facing composition of the supplied oblique photograph.
+    camera.position.y+=climb*33
+    camera.position.lerp(home[0],ease)
+    camera.position.x+=Math.sin(lift*Math.PI)*104
+    target.y+=climb*8
+    target.lerp(home[1],T.MathUtils.smoothstep(lift,.19,.96))
+    camera.near=lift>.23?1:.068
+    camera.far=12500
+    camera.fov=T.MathUtils.lerp(w<760?76:seat?71:57,w<760?49:40,ease)
+    camera.setViewOffset(w,h,0,Math.round(h*(w<760?.093:.042)*(1-ease)),w,h)
+    camera.lookAt(target)
+    if(!reduced)camera.rotateZ(.027*Math.sin(lift*Math.PI*2)+.0016*motion*Math.sin(d*.33))
+    controls.target.copy(target)
+    const look=camera.getWorldDirection(v())
+    $('#compass svg').style.transform='rotate('+Math.atan2(-look.x,-look.z)+'rad)'
+  }
+  function wrap(){vehicle.visible=false;camera.clearViewOffset()}
   function orient(){
     const carPose=carState()
     const {x,z,heading}=carPose
@@ -152,9 +226,9 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     vehicle.rotation.set(slope,heading,0,'YXZ')
     const seat=cockpit||phase<2
     vehicle.visible=phase>=2
-    if(car)car.getObjectByName('driver').visible=!seat
+    if(car)car.getObjectByName('driver').visible=passenger||!seat
     const w=canvas.clientWidth,h=canvas.clientHeight
-    const bottom=h-$('#timeline').offsetTop+(w<761?100:76)
+    const bottom=$('#timeline').offsetHeight?h-$('#timeline').offsetTop+(w<761?100:76):w<761?124:82
     const cut=Math.min(.48,bottom/h+(w<761?0:.02))
     camera.fov=w<760?76:seat?70:55
     camera.setViewOffset(w,h,0,Math.round(h*cut*.5),w,h)
@@ -169,7 +243,7 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     }
     const direction=v(-Math.sin(az),0,-Math.cos(az))
     if(seat){
-      camera.position.copy(position).add(v(phase<2?0:-.39,1.64,.39).applyQuaternion(vehicle.quaternion))
+      camera.position.copy(position).add(v(phase<2?0:passenger?.37:-.39,passenger?1.57:1.64,passenger?.548:.39).applyQuaternion(vehicle.quaternion))
       camera.lookAt(camera.position.clone().add(direction).add(v(0,Math.tan(elevation+slope-.072),0)))
     }else{
       const back=direction.clone().multiplyScalar(w<760?-7.4:-8.35)
@@ -194,6 +268,7 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
       $('#turn').onclick=()=>{
         brake()
         distance=crossing===0?(index===1?202:408):crossing===1?373:crossing===2?302:0
+        routeSign=1
         index=crossing
         offset=yaw=pitch=0
         manual=viewTarget=null
@@ -212,6 +287,7 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   }
   function step(now){
     if(!active)return
+    if(last)quality(now-last)
     const dt=last?Math.min(.16,(now-last)/1000):0
     last=now
     const go=held.has('KeyW')||held.has('ArrowUp')
@@ -223,7 +299,8 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     speed+=clamp(target-speed,-accel*dt,accel*dt)
     const travel=dt*speed
     if(automatic){
-      distance=clamp(distance+travel,0,routes[index].length)
+      distance=clamp(distance+travel*routeSign,0,routes[index].length)
+      if(distance===0&&routeSign<0)brake()
       if(distance>=routes[index].length){
         if(index===0){index=3;distance=0;updateRoute()}
         else brake()
@@ -241,7 +318,7 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     wheels.forEach(w=>w.rotation.x-=travel/.39)
     render()
     if(automatic||speed||held.has('KeyW')||held.has('KeyS')||held.has('ArrowUp')||held.has('ArrowDown'))frame=requestAnimationFrame(step)
-    else last=0
+    else{last=0;quality(null)}
   }
   function start(){
     cancelAnimationFrame(frame)
@@ -249,6 +326,8 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   }
   function press(code){
     if(code==='Space')return brake()
+    passenger=false
+    $('#seat').textContent=cockpit?'跟車視角':'駕駛座'
     if(!held.size&&!automatic)last=0
     stopTime()
     auto(false)
@@ -275,7 +354,8 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   $('#cruise').onclick=()=>{
     if(automatic)return brake()
     stopTime()
-    if(distance>=routes[index].length-1)distance=0
+    if(!manual&&routeSign>0&&distance>=routes[index].length-1)distance=0
+    if(!manual&&routeSign<0&&distance<=1)distance=routes[index].length
     auto(true)
     start()
   }
@@ -283,12 +363,13 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
     cockpit=!cockpit
     viewTarget=null
     yaw=pitch=0
-    $('#seat').textContent=cockpit?'跟車視角':'駕駛座'
+    $('#seat').textContent=cockpit?'跟車視角':passenger?'軍官座':'駕駛座'
     render()
   }
   $('#road').onchange=e=>{
     brake()
     manual=null
+    routeSign=1
     index=Number(e.target.value)
     distance=offset=yaw=pitch=0
     viewTarget=null
@@ -328,5 +409,5 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
   canvas.addEventListener('lostpointercapture',()=>{drag=null})
   function forward(){yaw=pitch=0;viewTarget=null;render()}
   $('#ahead').onclick=forward
-  return {get active(){return active},enter,leave,setPhase,jump,orient,brake,forward,carState,startAt}
+  return {get active(){return active},ready,takeWheel,press,shoot,wrap,enter,leave,setPhase,jump,orient,brake,forward,carState,startAt}
 }

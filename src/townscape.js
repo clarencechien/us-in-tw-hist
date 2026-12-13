@@ -155,6 +155,7 @@ export function addTownscape(root,phase){
     batch.castShadow=key!=='slab'
     batch.receiveShadow=key!=='crown'
     batch.userData.distance=key==='crown'?1130:2010
+    batch.userData.streetRange=key==='crown'?340:215
     root.add(batch)
   }
 }

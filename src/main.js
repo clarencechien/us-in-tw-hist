@@ -1,3 +1,5 @@
+import {skyLight} from './sky.js'
+import {roadMovie} from './reel.js'
 import {baseRegion,neighbourhoods} from './city.js'
 import {createPlayer} from './player.js'
 import {bindAtlas,drawRoute} from './atlas.js'
@@ -44,41 +46,6 @@ renderer.shadowMap.type=T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate=false
 viewport.appendChild(renderer.domElement)
 scene.background=new T.Color('#d6e2dc')
-const pixels=new Uint8Array(256*256)
-let seed=1147
-for(let i=0;i<pixels.length;i++){
-  seed=(Math.imul(seed,1664525)+1013904223)>>>0
-  pixels[i]=seed>>>24
-}
-const noise=new T.DataTexture(pixels,256,256,T.RedFormat)
-noise.magFilter=noise.minFilter=T.LinearFilter
-noise.wrapS=noise.wrapT=T.RepeatWrapping
-noise.needsUpdate=true
-const sky=new T.Mesh(new T.SphereGeometry(5300,40,16),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{grain:{value:noise}},
-  vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`varying vec3 ray;
-    uniform sampler2D grain;
-    float cloud(vec2 uv){
-      return .49*texture2D(grain,uv).r+.27*texture2D(grain,uv*2.1).r+
-             .14*texture2D(grain,uv*4.4).r+.07*texture2D(grain,uv*9.1).r+.03*texture2D(grain,uv*19.).r;
-    }
-    void main(){
-      vec3 dir=normalize(ray);
-      vec3 sky=mix(vec3(.91,.87,.71),vec3(.196,.48,.69),smoothstep(-.035,.64,dir.y));
-      if(dir.y>.015){
-        vec2 uv=dir.xz*(.016/max(.05,dir.y));
-        float haze=smoothstep(.4,.69,cloud(uv));
-        sky=mix(sky,vec3(.99,.945,.855),haze*.78*smoothstep(.015,.23,dir.y));
-      }
-      float glare=max(dot(dir,normalize(vec3(-.64,.63,-.3))),0.);
-      sky+=vec3(.94,.73,.44)*(pow(glare,16.)*.26+pow(glare,600.));
-      gl_FragColor=vec4(sky,1.);
-      #include <colorspace_fragment>
-    }`
-}))
-sky.renderOrder=1000
-scene.add(sky)
 scene.fog=new T.FogExp2('#f5f0db',.00047)
 const sun=new T.DirectionalLight('#fff0d4',2.92)
 sun.position.set(-640,630,-300)
@@ -87,7 +54,10 @@ sun.shadow.mapSize.set(2048,2048)
 Object.assign(sun.shadow.camera,{left:-745,right:745,bottom:-745,top:745,near:10,far:2250})
 sun.shadow.normalBias=.75
 sun.shadow.bias=-.00016
-scene.add(sun,new T.HemisphereLight('#ebf3ff','#bfbdab',1.34))
+const sky=skyLight(scene,sun,()=>{
+  shadowCenter.set(1e6,1e6,1e6)
+  requestDraw()
+})
 
 const controls=new OrbitControls(camera,renderer.domElement)
 controls.minDistance=95
@@ -99,36 +69,51 @@ controls.rotateSpeed=.55
 controls.panSpeed=.65
 controls.zoomSpeed=.86
 let width,height,current=-1,phase=-1,model,labels=[],selection=null,flight,scheduled,shotStart,featured
-const ride=driveMode({scene,camera,controls,render:requestDraw,stopTime:pause,close:closePanels,resetSize:resize})
+const ride=driveMode({scene,camera,controls,render:requestDraw,stopTime:pause,close:closePanels,resetSize:resize,quality:roadQuality})
 film()
 const base=baseRegion()
-let city,cityStage=-1
-scene.add(base,sun.target)
+let city,cityStage=-1,movie,roadScale=1,slow=0,fast=0
+scene.add(base)
 const shadowCenter=new T.Vector3(0,0,0)
 function drawWorld(){
-  const anchor=ride.active?camera.position:controls.target
+  const ascent=movie.active?movie.state.lift:0
+  const road=ride.active||movie.active&&ascent<.105
+  const anchor=road?camera.position:controls.target
   const height=camera.position.y-anchor.y
-  const radius=ride.active?146:Math.min(1500,Math.max(580,height*1.6))
+  const radius=road?105:Math.min(1500,Math.max(580,height*1.6))
   if(shadowCenter.distanceTo(anchor)>radius*.39||Math.abs(sun.shadow.camera.right-radius)>radius*.3){
     shadowCenter.copy(anchor)
-    sun.position.set(-640,630,-300).add(anchor)
+    sun.position.fromArray(sky.direction).add(anchor)
     sun.target.position.copy(anchor)
     Object.assign(sun.shadow.camera,{left:-radius,right:radius,top:radius,bottom:-radius})
-    sun.shadow.normalBias=ride.active?.09:.75
+    sun.shadow.normalBias=road?.045:.75
     sun.shadow.camera.updateProjectionMatrix()
     renderer.shadowMap.needsUpdate=true
   }
-  const limit=ride.active?1650:Math.max(draft?1750:3000,height*2.6)
-  scene.fog.density=ride.active?(anchor.y>130?.00172:.00126):Math.min(.00056,1.45/Math.max(height,1))
-  sky.scale.setScalar(Math.max(1,(height+3900)/5100))
-  sky.position.copy(camera.position)
+  const limit=road?(roadScale<.8?390:630):Math.max(draft?1750:3000,height*2.6)
+  const nearFog=roadScale<.8?.0042:.0028
+  const farFog=Math.min(.00056,1.45/Math.max(height,1))
+  const density=movie.active?T.MathUtils.lerp(nearFog,farFog,T.MathUtils.smoothstep(ascent,.035,.31)):road?nearFog:farFog
+  sky.update(camera,movie.active?movie.state.time:0,density,model)
   // Keep the central terrain tile visible across district boundaries.
   model.visible=Math.hypot(camera.position.x,camera.position.z)<limit+1811
+  if(model.visible)for(const m of model.children){
+    if(!m.isInstancedMesh){
+      if(m.userData.coreTerrain){
+        m.visible=!road||Math.max(Math.abs(anchor.x),Math.abs(anchor.z))<1280+limit
+      }
+      continue
+    }
+    if(!m.boundingSphere)m.computeBoundingSphere()
+    const s=m.boundingSphere
+    m.visible=!road||s.center.distanceToSquared(camera.position)<(s.radius+limit)**2
+  }
   for(const m of city.children){
     const d=m.userData.distance
     if(!d)continue
     const s=m.boundingSphere
-    m.visible=s.center.distanceTo(camera.position)<s.radius+Math.min(limit,d+(ride.active?0:height*1.3))
+    const reach=road?Math.min(limit,m.userData.streetRange??(d<=480?115:d)):Math.min(limit,d+height*1.3)
+    m.visible=s.center.distanceToSquared(camera.position)<(s.radius+reach)**2
   }
   for(const layer of base.children)for(const mesh of layer.children){
     if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere()
@@ -151,6 +136,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const player=createPlayer({
   icon,getPhase:()=>phase,getTime:()=>current,setTime,drawRoute,finishMotion,
   prepare(){
+    movie.close()
     cancelAnimationFrame(flight)
     closePanels()
     ride.leave()
@@ -199,18 +185,52 @@ const player=createPlayer({
   },
   resetShot(){featured=null;requestDraw()}
 })
-function pause(){player.interrupt()}
+function pause(){player.interrupt();movie?.pause()}
+// Use the measured frame interval rather than guessing the user's GPU from
+// the screen size. Change resolution in steps and refine the paused view.
+function roadQuality(delta){
+  const prior=roadScale
+  if(delta===null){
+    roadScale=1
+    slow=fast=0
+  }else{
+    slow=delta>47?slow+1:0
+    fast=delta<36?fast+1:0
+    if(slow>=3){roadScale=Math.max(.56,roadScale-.22);slow=0}
+    if(fast>=90){roadScale=Math.min(1,roadScale+.22);fast=0}
+  }
+  if(prior!==roadScale)resize()
+}
+movie=roadMovie({
+  icon,canvas,quality:roadQuality,render:requestDraw,
+  enter(){
+    cancelAnimationFrame(flight)
+    player.interrupt()
+    ride.leave()
+    closePanels()
+    if(phase!==5)setTime(timeline.length-1)
+    controls.enabled=false
+  },
+  exit(){
+    ride.wrap()
+    controls.enabled=true
+    resize()
+  }
+})
+$('#filmHistory').onclick=()=>{movie.close();move(...home(),false);player.history()}
 bindAtlas({
   player,
-  getPhase:()=>phase,getCar:()=>ride.active?ride.carState():null,
+  getPhase:()=>phase,getCar:()=>ride.active?ride.carState():movie.active?movie.state:null,
   pause(){pause();ride.brake();closePanels();cancelAnimationFrame(flight)},
   fly(x,z){
+    movie.close()
     ride.leave()
     player.nearby(x,z)
     const y=ground(x,z)
     move(new T.Vector3(x+78,y+255,z+520),new T.Vector3(x,y,z+77),false)
   },
   drive(x,z){
+    movie.close()
     if(!ride.active)$('#drive').click()
     ride.startAt(x,z)
   }
@@ -223,7 +243,7 @@ function resize(){
   camera.aspect=width/height
   camera.fov=width<760?49:40
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(draft?Math.min(devicePixelRatio,.82,860/width):Math.min(devicePixelRatio,1.6))
+  renderer.setPixelRatio(draft?Math.min(devicePixelRatio,.82,860/width):Math.min(devicePixelRatio,1.6,roadScale<1?1160/width:2)*roadScale)
   renderer.setSize(width,height)
   measureLabels()
   requestDraw()
@@ -256,6 +276,12 @@ function requestDraw(){
 }
 function drawFrame(){
   scheduled=null
+  if(movie.active){
+    ride.shoot(movie.state,home(),reduced.matches)
+    drawWorld()
+    drawLabels()
+    return
+  }
   if(ride.active){
     ride.orient()
     drawWorld()
@@ -284,7 +310,15 @@ function zoom(factor){
 $('#plus').onclick=()=>zoom(.7)
 $('#minus').onclick=()=>zoom(1.45)
 $('#drive').onclick=()=>{
-  if(ride.active){aerial(false);player.showCity(controls.target)}
+  if(movie.active){
+    const state=movie.state
+    movie.close()
+    player.history()
+    ride.enter(phase)
+    ride.takeWheel(state)
+    return
+  }
+  if(ride.active)aerial(false)
   else{
     cancelAnimationFrame(flight)
     const {x,z}=controls.target
@@ -297,18 +331,21 @@ $('#drive').onclick=()=>{
   }
 }
 function aerial(vertical){
-  const animate=!ride.active
-  const {x,z}=ride.active?ride.carState():controls.target
+  const animate=!ride.active&&!movie.active
+  const {x,z}=movie.active?movie.state:ride.active?ride.carState():controls.target
+  if(movie.active||ride.active)player.showCity({x,z})
+  movie.close()
   ride.leave()
   closePanels()
   const focus=new T.Vector3(x,ground(x,z),z)
   const offset=vertical?new T.Vector3(0,width<760?1350:1580,2):new T.Vector3(24,284,615)
   move(focus.clone().add(offset),focus,animate)
 }
-$('#home').onclick=()=>{player.nearby(0,145);const animate=!ride.active;ride.leave();closePanels();move(...home(),animate)}
+$('#home').onclick=()=>{movie.close();player.nearby(0,145);const animate=!ride.active;ride.leave();closePanels();move(...home(),animate)}
 $('#perspective').onclick=()=>aerial(false)
 $('#top').onclick=()=>aerial(true)
 $('#compass').onclick=()=>{
+  if(movie.active){movie.recenter();return}
   if(ride.active)return ride.forward()
   const d=camera.position.clone().sub(controls.target)
   move(controls.target.clone().add(new T.Vector3(0,d.y,Math.hypot(d.x,d.z))),controls.target.clone())
@@ -346,7 +383,8 @@ function measureLabels(){
 }
 function drawLabels(){
   if($('#markers').hidden)return
-  const maxY=panel.offsetTop-(ride.active?143:56)
+  const street=ride.active||movie.active&&movie.state.lift<.45
+  const maxY=movie.active?height-153:ride.active&&!panel.offsetHeight?height-140:panel.offsetTop-(ride.active?143:56)
   const tools=$('.camera').getBoundingClientRect(),top=viewport.getBoundingClientRect().top
   const taken=[{l:0,t:0,r:width<760?300:433,b:ride.active?156:width<760?66:82},{l:width-125,t:0,r:width,b:104},
     {l:tools.left,t:tools.top-top,r:width,b:tools.bottom-top}]
@@ -361,7 +399,7 @@ function drawLabels(){
     const x=Math.round((pos.x+1)*width/2),y=Math.round((1-pos.y)*height/2)
     el.hidden=true
     if(point.regional && position.distanceTo(camera.position)>Math.max(2600,controls.getDistance()*2))continue
-    if(ride.active && (point.far||point.water||point.road||position.distanceTo(camera.position)>235))continue
+    if(street && (point.far||point.water||point.road||position.distanceTo(camera.position)>235))continue
     if(Math.abs(pos.z)>1||x<8||x>width-8||y<8||y>maxY)continue
     const plain=point.water||point.road||point.far
     el.hidden=false
@@ -417,6 +455,7 @@ function select(point){
 function focus(point){
   showNames(true)
   if(ride.active)return ride.jump(point)
+  movie.close()
   const {x,z}=point
   player.nearby(x,z)
   const y=ground(x,z)
@@ -434,7 +473,7 @@ function filterList(){
     row.onclick=()=>{
       select(point)
       if(!point.far)focus(point)
-      else{ride.leave();showNames(true);move(...home(),false)}
+      else{movie.close();ride.leave();showNames(true);move(...home(),false)}
     }
     list.append(row)
   }
@@ -514,7 +553,7 @@ function setTime(i){
     const tier=phase===3?2:phase
     if(tier!==cityStage){
       if(city){scene.remove(city);freeModel(city)}
-      city=neighbourhoods(phase)
+      city=neighbourhoods(phase,requestDraw)
       scene.add(city)
       cityStage=tier
     }
@@ -529,6 +568,18 @@ function setTime(i){
 }
 document.addEventListener('keydown',e=>{
   if($('#sources').open||$('#mapPanel').open)return
+  if(movie.active&&drawer.hidden&&detail.hidden){
+    if(e.target.matches('input,select,textarea'))return
+    if(!e.repeat&&['KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
+      $('#drive').click()
+      ride.press(e.code)
+      return
+    }
+    if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();if(!e.repeat)movie.toggle()}
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight')movie.jump(movie.state.time+(e.key==='ArrowLeft'?-10:10))
+    if(e.key==='Escape')movie.pause()
+    return
+  }
   if(e.key==='Escape'){
     player.pause()
     if(drawer.hidden && detail.hidden && ride.active)$('#drive').click()
@@ -544,5 +595,8 @@ document.addEventListener('keydown',e=>{
 })
 resize()
 setTime(timeline.length-1)
-move(...home(),false)
-$('#loading').hidden=true
+movie.open()
+ride.ready.then(()=>{
+  $('#loading').hidden=true
+  if(movie.active&&!document.hidden&&!reduced.matches&&!movie.playing&&movie.state.time===0&&!$('#mapPanel').open&&!$('#sources').open)movie.toggle()
+})

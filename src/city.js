@@ -1,9 +1,11 @@
+import {card,entourage} from './entourage.js'
+import storefronts from './assets/storefronts.webp?url&inline'
 import {addTownscape} from './townscape.js'
 import * as T from 'three'
 import {height,waterways} from './region.js'
 import {routes,samples,pose,locate} from './routes.js'
 import {ground,random} from './terrain.js'
-import {asphalt,lawn,canopy,facade,tiledRoof,names,signboard} from './materials.js'
+import {asphalt,lawn,facade,tiledRoof,names,signboard} from './materials.js'
 
 function landscape(){
   const group=new T.Group(),r=random(181)
@@ -101,6 +103,7 @@ function paving(){
   const group=new T.Group()
   const materials=[asphalt(),lawn()].map(map=>new T.MeshLambertMaterial({map,side:T.DoubleSide}))
   const stone=new T.MeshLambertMaterial({color:'#b9af93',side:T.DoubleSide})
+  const gutter=new T.MeshLambertMaterial({color:'#514f46',side:T.DoubleSide})
   const stripe=new T.MeshLambertMaterial({color:'#d1c8a4',side:T.DoubleSide})
   for(let id=3;id<routes.length;id++){
     const points=samples[id],half=routes[id].width*.5
@@ -130,6 +133,10 @@ function paving(){
       const end=Math.min(points.length-1,start+110)
       const bank=routes[id].kind==='hill'
       band(start,end,[[-half,h],[half,h]],materials[0])
+      if(!bank)for(const side of [-1,1]){
+        band(start,end,[[side*half,h+.015],[side*(half-.36),h+.015]],gutter)
+        band(start,end,[[side*half,h-.04],[side*(half+.14),h+.065],[side*(half+.31),h+.065]],stone)
+      }
       if(half>5.2)band(start,end,[[-.085,h+.025],[.085,h+.025]],stripe,true)
       for(const s of [-1,1]){
         const edge=half+(bank?.82:2.15)
@@ -148,23 +155,39 @@ export function baseRegion(){
 
 // Batch architecture by material and spatial cell. Detail meshes are culled
 // beyond their reading distance, while silhouettes remain in aerial views.
-function factory(root){
+function factory(root,refresh){
   const batches=new Map(),tmp=new T.Object3D(),cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
   const materials=new Map()
+  const cutouts=Array.from({length:8},(_,i)=>card(i))
+  const wheel=new T.CylinderGeometry(.5,.5,1,14).rotateZ(Math.PI/2)
   const stock={
-    brick:()=>facade(true), arcade:()=>facade(false),tile:tiledRoof,tree:canopy,
+    brick:()=>facade(true), arcade:()=>facade(false),tile:tiledRoof,tree:()=>entourage(refresh),
+  }
+  // All four shop bays share one compressed diffuse atlas. Inset the UVs
+  // slightly so the next shop never bleeds across the edge at an angle.
+  const bays=Array.from({length:4},(_,i)=>{
+    const geo=new T.PlaneGeometry()
+    const uv=geo.attributes.uv
+    for(let j=0;j<uv.count;j++)uv.setXY(j,(i%2)*.5+.006+uv.getX(j)*.488,(i<2?.5:0)+.006+uv.getY(j)*.488)
+    return geo
+  })
+  stock.bay=()=>{
+    const texture=new T.TextureLoader().load(storefronts,()=>refresh?.())
+    texture.colorSpace=T.SRGBColorSpace
+    texture.anisotropy=4
+    return texture
   }
   function material(key){
     if(!materials.has(key)){
       const tree=key==='tree'
       const options=key==='solid'?{}:{map:stock[key](),side:T.DoubleSide}
       materials.set(key,tree?new T.MeshBasicMaterial({...options,alphaTest:.45}):
-        key.startsWith('sign')?new T.MeshBasicMaterial(options):new T.MeshLambertMaterial(options))
+        key.startsWith('sign')||key==='bay'?new T.MeshBasicMaterial(options):new T.MeshLambertMaterial(options))
     }
     return materials.get(key)
   }
   function add(type,x,y,z,w,h,d,color,yaw=0,tilt=0,detail=false){
-    const size=detail?420:890
+    const size=detail?222:648
     const key=[type,Math.floor(x/size),Math.floor(z/size),detail].join('|')
     let b=batches.get(key)
     if(!b){b={type,data:[],detail};batches.set(key,b)}
@@ -175,12 +198,15 @@ function factory(root){
   function finish(){
     const color=new T.Color()
     for(const {type,data,detail} of batches.values()){
-      const mesh=new T.InstancedMesh(type==='solid'?cube:plane,material(type),data.length)
+      const bay=type.startsWith('bay')
+      const sprite=type.startsWith('card')
+      const geo=sprite?cutouts[Number(type.at(-1))]:bay?bays[Number(type.at(-1))]:type==='solid'?cube:type==='wheel'?wheel:plane
+      const mesh=new T.InstancedMesh(geo,material(sprite?'tree':bay?'bay':type==='wheel'?'solid':type),data.length)
       data.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color.set(c))})
-      mesh.castShadow=type==='solid'||type==='tree'
-      mesh.receiveShadow=type!=='tree'
+      mesh.castShadow=type==='solid'||sprite
+      mesh.receiveShadow=!sprite
       mesh.computeBoundingSphere()
-      mesh.userData.distance=detail?480:type==='tree'?1300:2850
+      mesh.userData.distance=detail?480:sprite?1300:2850
       root.add(mesh)
     }
     batches.clear()
@@ -193,12 +219,13 @@ function factory(root){
   }
   return {add,box,finish,sign}
 }
-export function neighbourhoods(phase){
-  const root=new T.Group(),{add,box,finish,sign}=factory(root),r=random(10661)
+export function neighbourhoods(phase,refresh){
+  const root=new T.Group(),{add,box,finish,sign}=factory(root,refresh),r=random(10661)
   function tree(x,y,z,h,yaw=0){
-    add('tree',x,y+h*.48,z,h*1.09,h,1,'#fffdea',yaw)
-    add('tree',x,y+h*.48,z,h*1.09,h,1,'#eeebda',yaw+1.57)
-    box(x,y+h*.2,z,h*.031,h*.45,h*.031,'#564535',yaw,0,true)
+    const broad=Math.floor(Math.abs(x+z))%2
+    const w=h*(broad?.64:.73)
+    add('card'+broad,x,y+h*.485,z,w,h,1,'#fffdea',yaw)
+    add('card'+broad,x,y+h*.485,z,w,h,1,'#d8e4cb',yaw+Math.PI/2)
   }
   function site(x,z,y,angle){
     const co=Math.cos(angle),si=Math.sin(angle)
@@ -241,9 +268,15 @@ export function neighbourhoods(phase){
       const n=Math.floor(r()*8)
       for(let i=0;i<n;i++){
         const h=1.24+r()*.91
-        add('tree',...at(s*(2.47+i*.93),h*.25,5.89),2.85,h,1,'#b5c488',angle)
+        add('card0',...at(s*(2.47+i*.93),h*.19,5.89),1.8,h,1,'#b5c488',angle)
       }
     }
+  }
+  const bustle=random(695)
+  function pedestrian(x,y,z,angle){
+    const person=Math.floor(bustle()*6)
+    const h=[1.73,1.6,1.73,1.56,1.71,1.62][person]
+    add('card'+(person+2),x,y+h*.5,z,h,h,1,'#e8dfcb',angle,0,true)
   }
   function shop(x,z,y,angle,n,old){
     const brick=old&&n%3!==0
@@ -288,14 +321,41 @@ export function neighbourhoods(phase){
     block(0,.175,6.21,w,.31,3.21,'#b1a892',true)
     for(const d of [-4.77,4.77])block(d,1.85,7.31,.45,3.65,.46,pier,true)
     if(phase>=1){
-      const title=names[n%names.length]
+      if(bustle()<.43){
+        const step=bustle()*4-2
+        pedestrian(...at(step,.105,8.18),angle+.81)
+        if(bustle()<.23)pedestrian(...at(step+1.19,.105,8.39),angle-.81)
+      }
+      const trade=n%names.length
+      const bay=[1,2,0,1,3,1,2,1,1,2,2,1][trade]
+      for(const s of [-1,1]){
+        panel('bay'+(s===1?bay:(n%3===0?2:1)),s*2.48,1.94,5.11,4.91,3.25,n%2?'#ffeacf':'#efdfc9')
+        block(4.76*s,.65,7.31,.58,.94,.59,'#615446',true)
+        block(4.76*s,3.3,7.31,.64,.34,.67,'#dbccaa',true)
+        block(4.76*s,2,7.56,.3,.87,.024,'#92664d',true)
+      }
+      block(0,1.99,5.18,.19,3.32,.3,'#625344',true)
+      block(0,3.42,5.8,1.41,.1,.21,'#eee5bf',true)
+      if(bay===2||bay===0){
+        for(let j=0;j<=2;j++){
+          block(1.72+j,.77,6.07,.92,.85,.78,'#836044',true)
+          for(const y of [.5,.98])block(1.72+j,y,6.48,.96,.084,.07,'#c19663',true)
+          block(1.72+j,1.21,6.07,.99,.14,.84,'#ad8a58',true)
+        }
+      }
+      if(n%3!==1){
+        block(-2.2,3.27,7.82,4.88,.12,2.28,tint,true,.16)
+        block(-2.2,3.0,8.93,4.89,.28,.06,tint,true)
+        for(let i=-3;i<=3;i++)block(-2.2+i*.68,3.34,7.82,.15,.033,2.29,'#d8b07c',true,.16)
+      }
+      const title=names[trade]
       sign(title,'',...at(0,4.36,7.246),w-.07,1.26,angle,tint)
       if(n%3===0){
         block(-4,5.52,7.85,.18,4.7,1.2,tint,true)
         for(const side of [-1,1])sign(title,'',...at(-4+side*.105,5.52,7.85),1.25,4.7,angle+side*Math.PI/2,tint,true)
       }
     }
-    if(n%4===0)block(0,3,7.86,8.9,.14,1.81,tint,true,.17)
+    if(n%4===0)block(2.21,3.03,7.86,4.32,.14,1.81,tint,true,.17)
   }
   function cottage(x,z,y,angle,scale=1){
     const {block,panel}=site(x,z,y,angle)
@@ -316,7 +376,7 @@ export function neighbourhoods(phase){
   // Parked saloons stay outside the travelled lanes.
   const traffic=random(489)
   function parked(x,y,z,yaw){
-    const {block}=site(x,z,y,yaw)
+    const {block,at}=site(x,z,y,yaw)
     const paint=['#57463f','#b3b4a3','#802f20','#ded7bd','#304948','#454449'][Math.floor(traffic()*6)]
     const roof=traffic()<.42?'#e3d9be':paint
     block(0,.76,0,1.83,.84,4.61,paint,true)
@@ -325,7 +385,15 @@ export function neighbourhoods(phase){
     for(const s of [-1,1]){
       block(0,.59,s*2.32,1.89,.17,.14,'#d0cfc2',true)
       block(s*.894,1.38,.12,.08,.62,.11,paint,true)
-      for(const k of [-1,1])block(s*.88,.42,1.46*k,.22,.6,.73,'#2b2c29',true)
+      block(0,1.39,s*1.39+.18,1.68,.13,.73,'#435154',true,s*.89)
+      block(0,.86,s*2.32,.63,.21,.04,'#c6bca0',true)
+      block(s*.93,.92,0,.05,.065,4.53,'#c3c0b0',true)
+      for(const k of [-1,1]){
+        block(k*.71,.95,s*2.323,.26,.21,.07,s<0?'#fff0c8':'#b13c27',true)
+        add('wheel',...at(s*.88,.39,1.46*k),.25,.74,.74,'#282823',yaw,0,true)
+        add('wheel',...at(s*1.01,.39,1.46*k),.044,.46,.46,'#d6d1be',yaw,0,true)
+        add('wheel',...at(s*1.04,.39,1.46*k),.045,.31,.31,'#8e917e',yaw,0,true)
+      }
     }
   }
   function reserved(x,z){
@@ -345,14 +413,14 @@ export function neighbourhoods(phase){
         (kind==='north'&&((id===3&&Math.abs(p.z+2100)<490)||Math.abs(p.z+4760)<360))
       const shops=dense && (phase>=2||kind==='old')
       const step=homes?28:hill?17:shops?10.55:23
-      if(Math.max(Math.abs(p.x),Math.abs(p.z))<910){d+=step;continue}
+      if(Math.max(Math.abs(p.x),Math.abs(p.z))<910&&id!==7){d+=step;continue}
       for(const side of [-1,1]){
         const setback=width/2+(homes?16:shops?9.3:13)
         const {position:b,yaw}=pose(id,d,setback*side)
         const angle=yaw-side*Math.PI/2
         const q=locate(b.x,b.z,45)
         if(q&&q.index!==id&&q.gap<q.half+12)continue
-        if(reserved(b.x,b.z))continue
+        if(reserved(b.x,b.z)||id===7&&Math.abs(b.x)<34&&b.z<940)continue
         if(homes&&phase>=4)dorm(b.x,b.z,b.y,angle)
         else if(shops){
           // Break long terraces at lanes and leave courtyards behind the shopfront.
@@ -386,7 +454,7 @@ export function neighbourhoods(phase){
     }
     for(let d=24;d<length-40;d+=hill?50:39){
       const p=pose(id,d,width/2+1.12)
-      if(Math.max(Math.abs(p.position.x),Math.abs(p.position.z))<910)continue
+      if(Math.max(Math.abs(p.position.x),Math.abs(p.position.z))<910&&id!==7)continue
       if(locate(p.position.x,p.position.z,30)?.index!==id)continue
       const {block}=site(p.position.x,p.position.z,p.position.y,p.yaw)
       block(0,4,0,.22,8.2,.22,'#645341')
@@ -402,6 +470,9 @@ export function neighbourhoods(phase){
     }
   }
 
+  if(phase===5)for(const s of [-1,1])for(let z=81;z<420;z+=22+bustle()*26){
+    if(Math.abs(z-256)>11&&Math.abs(z-372)>13)pedestrian(s*(17+bustle()),.14,z,.19*s)
+  }
   // A second row of garden plots on the plateau, behind the street fronts.
   if(phase>=4)for(const z of [-7051,-6922])for(const x of [1860,1891,1922,1953,1984,2015,2046,2156,2187,2218,2249,2280,2311,2342,2373]){
     if(locate(x,z,32))continue
