@@ -14,7 +14,7 @@ const $=q=>document.querySelector(q)
 const clamp=T.MathUtils.clamp
 const v=(...coords)=>new T.Vector3(...coords)
 const codes=['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
-export function driveMode({scene,camera,controls,render,stopTime,close,resetSize,quality}){
+export function driveMode({scene,camera,controls,render,renderNow,stopTime,close,resetSize,quality}){
   let active=false,phase=5,index=0,distance=102,offset=0,speed=0,automatic=false
   let manual=null,stopList=[],routeSign=1,passenger=false
   function carState(){
@@ -377,7 +377,7 @@ export function driveMode({scene,camera,controls,render,stopTime,close,resetSize
       if(index!==manual.index){index=manual.index;updateRoute()}
     }
     wheels.forEach(w=>w.rotation.x-=travel/.39)
-    render()
+    renderNow()
     if(automatic||speed||held.size||Math.abs(steerAngle)>.003)frame=requestAnimationFrame(step)
     else{last=0;quality(null)}
   }

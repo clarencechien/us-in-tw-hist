@@ -109,6 +109,8 @@ export function sidewalkCrowd(root){
   function walk(p,time){
     const {at,angle,gait,stride,weight}=walkCycle(p,time)
     const {position,yaw}=pose(p.id,p.start+at,p.shift)
+    body.center.copy(position).y+=1
+    if(!frustum.intersectsSphere(body))return
     world.position.copy(position)
     world.position.y+=p.id===0?.048:.092
     world.rotation.y=yaw+angle
@@ -153,7 +155,12 @@ export function sidewalkCrowd(root){
     }
   }
 
+  const frustum=new T.Frustum(),projection=new T.Matrix4(),body=new T.Sphere(new T.Vector3(),1.2)
   function update(camera,time,active){
+    if(active){
+      camera.updateMatrixWorld()
+      frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    }
     for(const mesh of items)mesh.count=0
     if(active){
       const {x,z}=camera.position,centre=key(x,z)

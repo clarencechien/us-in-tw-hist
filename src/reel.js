@@ -1,10 +1,11 @@
+import {playbackClock} from './playback.js'
 import {captions,airChapters} from './flight.js'
 import {chapters,duration,liftTime,tripFrame} from './trip.js'
 import {MathUtils} from 'three'
 
 const $=q=>document.querySelector(q)
 const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
-export function roadMovie({icon,canvas,enter,exit,render,quality}){
+export function roadMovie({icon,canvas,enter,exit,render,renderNow,quality}){
   let active=false,running=false,second=0,last=null,frame,rate=1,seat=true
   let yaw=0,pitch=0,drag=null,position=tripFrame(0)
   const play=$('#roll'),seek=$('#seek'),title=$('#chapter')
@@ -42,9 +43,10 @@ export function roadMovie({icon,canvas,enter,exit,render,quality}){
     document.body.classList.toggle('airborne',active&&second>=liftTime)
     if(active)$('#drive').lastChild.textContent=second>=liftTime?'此地開車':'接手駕駛'
     navigation()
-    $('#leg').textContent=second>=liftTime?'環城航拍 · 模擬影像':seat?'軍官右座 · 自動駕駛':'跟車 · 自動駕駛'
+    $('#leg').textContent=second>=liftTime?'環城航拍 · 3D 模擬':seat?'軍官右座 · 自動駕駛':'跟車 · 自動駕駛'
   }
-  function paint(){
+  const advance=playbackClock()
+  function paint(immediate=false){
     const prev=position.chapter
     position=tripFrame(second)
     if(position.chapter!==prev)sync()
@@ -53,7 +55,8 @@ export function roadMovie({icon,canvas,enter,exit,render,quality}){
     seek.style.setProperty('--pos',second/duration*100+'%')
     const time=stamp(second)+' / '+stamp(duration)
     if($('#runtime').textContent!==time)$('#runtime').textContent=time
-    render()
+    if(immediate)renderNow()
+    else render()
   }
   function pause(){
     if(!running)return
@@ -65,14 +68,13 @@ export function roadMovie({icon,canvas,enter,exit,render,quality}){
   }
   function tick(now){
     if(!running)return
-    if(last!==null&&now-last<1000/32){frame=requestAnimationFrame(tick);return}
     if(last!==null){
       const delta=Math.max(0,now-last)
       quality(delta)
-      second=Math.min(duration,second+Math.min(.9,delta/1000)*rate)
-    }
+      second=Math.min(duration,second+advance(delta)*.001*rate)
+    }else advance(null)
     last=now
-    paint()
+    paint(true)
     if(second>=duration)pause()
     else frame=requestAnimationFrame(tick)
   }

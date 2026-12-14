@@ -139,6 +139,7 @@ export function addTownscape(root,phase){
   const leaves=new T.MeshBasicMaterial({map:canopy(),alphaTest:.42,side:T.DoubleSide})
   const shapes={slab:new T.PlaneGeometry().rotateX(-Math.PI/2),crown:foliage()}
   const m=new T.Object3D(),tint=new T.Color()
+  let plain
   for(const {key,items} of cells.values()){
     const geo=shapes[key]??=houseShape(key)
     const material=key==='crown'?leaves:key==='slab'?stone:architecture
@@ -150,6 +151,15 @@ export function addTownscape(root,phase){
       m.updateMatrix()
       batch.setMatrixAt(i/8,m.matrix)
       batch.setColorAt(i/8,tint.setHex(items[i+7]))
+    }
+    if(key==='concrete'){
+      // The first ten triangles are the walls and roof. Parapets and
+      // stairwells contribute little at long range.
+      if(!plain){
+        plain=geo.clone()
+        plain.setDrawRange(0,30)
+      }
+      Object.assign(batch.userData,{plain,full:geo})
     }
     batch.computeBoundingSphere()
     batch.castShadow=key!=='slab'

@@ -1,3 +1,4 @@
+import {orderBlocks} from './detail.js'
 import {distantSaloon} from './coachwork.js'
 import {saloonGeometry,saloonMaterial,contactShade} from './saloon.js'
 import {locate} from './routes.js'
@@ -44,6 +45,7 @@ function pieces(root) {
       const key=cell.split('|')[0]
       const geometry=shapes[key]
       const mesh=new T.InstancedMesh(geometry,key==='sedan'?carPaint:key==='shade'?shade:key==='leafy'?leaves:new T.MeshLambertMaterial({vertexColors:key==='crown',flatShading:key!=='copse'&&key!=='crown'}),items.length)
+      if(key==='block')mesh.userData.bands=orderBlocks(items)
       items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color))})
       if(key==='sedan')mesh.userData={close:geometry,far}
       mesh.castShadow=mesh.receiveShadow=key!=='shade'
@@ -344,7 +346,7 @@ export function freeModel(root){
   const released=new Set()
   root.traverse(m=>{
     if(!m.isMesh)return
-    for(const resource of [m.geometry,m.userData.close,m.userData.far,m.material.map,m.material]){
+    for(const resource of [m.geometry,m.userData.plain,m.userData.full,m.userData.close,m.userData.far,m.material.map,m.material]){
       if(resource&&!released.has(resource)){resource.dispose();released.add(resource)}
     }
     if(m.isInstancedMesh)m.dispose()

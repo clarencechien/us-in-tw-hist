@@ -8,6 +8,10 @@ export default defineConfig({
     viteSingleFile(),
     {
       name: 'include-three-license',
+      generateBundle() {
+        const fileName = 'taihoku-1945.webp'
+        this.emitFile({ type: 'asset', fileName, source: readFileSync('docs/' + fileName) })
+      },
       transformIndexHtml(html) {
         const license = readFileSync('node_modules/three/LICENSE', 'utf8')
         return html.replace('</head>', '<!--\n' + license + '-->\n</head>')

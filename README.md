@@ -64,7 +64,9 @@
 
 另比對[中研院 1969 CORONA 衛星影像的第三方目錄](https://github.com/kevinrose42/timemachine/blob/9456973a80cbd8d253484c2ead5fd9d96347bdf2/data/archives/taiwancorona.json)。12 個查照中心落在該目錄臺北區塊內，四四南村附近對應 `tw69_r7014_c13724`，松山機場對應 `tw69_r7012_c13724`。這些是地圖圖磚識別碼。查得索引，未讀到這些圖磚，無法確認地物或拍攝者。
 
-照片連結來自 [北市影像地圖](https://github.com/learnresearcher/taipei-image-map)、[Taiwan.md](https://github.com/frank890417/taiwan-md) 與 [Taiwan Historical Maps 圖卡](https://github.com/yunching0513/taiwan-historical-maps)。35 筆跨期照片及圖卡已逐張檢視，年份依圖說或檔名，部分僅為鄰近地景。原圖未打包。查照中心有來源者列出定位資料，其他採模型取景範圍。尚未用各地 1960 年代航照校正場景，空白圖磚不代表農田或空地。
+[1945 年 5 月 31 日美軍臺北空襲航照](docs/taihoku-1945.webp)可在「逐站查航照」下方展開。這張城中區實拍獨立展示，不隨選站改變，也未用於校正 1960 年代場景。採用 [Taiwan.md 保存的 WebP 副本](https://raw.githubusercontent.com/frank890417/taiwan-md/f8bdccb3df5dfd9e47ab6db453aa7bcdc09dfe8a/public/article-images/history/taipei-air-raid-1945-usaf.webp)，[公有領域影像圖說](https://commons.wikimedia.org/wiki/File:Taihoku_Air_Raid_1945.jpg)。頁面只在展開時讀取此檔案。
+
+照片連結來自 [北市影像地圖](https://github.com/learnresearcher/taipei-image-map)、[Taiwan.md](https://github.com/frank890417/taiwan-md) 與 [Taiwan Historical Maps 圖卡](https://github.com/yunching0513/taiwan-historical-maps)。35 筆跨期照片及圖卡已逐張檢視，年份依圖說或檔名，部分僅為鄰近地景。除上述 1945 年影像副本外，其他照片未打包。查照中心有來源者列出定位資料，其他採模型取景範圍。尚未用各地 1960 年代航照校正場景，空白圖磚不代表農田或空地。
 
 ## 臺北盆地街廓
 
@@ -73,6 +75,10 @@
 街廓生成器（不含額外的沿街店面、手工地標與營區）在 1960 年代場景產生 80,178 個建築量體，戰時場景產生 46,242 個。這只用來比較場景的疏密。每個量體可能表示連棟建築的一部分，無法換算為歷史棟數、戶數或建蔽率。
 
 [舊版存檔 · 士林街、天母與內湖的街廓對照](streets.jpg)
+
+## 播放效能
+
+行車與環城航拍在同一個螢幕更新週期內移動鏡頭並繪製。持續掉幀時，先降低繪圖解析度並減少遠方建物的細部，再暫停即時陰影。暫停行程後恢復細節。遇到長時間停頓時限制單次鏡頭位移，低效能裝置播完全程可能需要較長時間。
 
 ## 播放全市導覽
 

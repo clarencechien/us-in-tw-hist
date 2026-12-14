@@ -1,3 +1,4 @@
+import {photos} from './photoLinks.js'
 import {sites,siteFor,layers,frameTiles,coronaFrame} from './aerial.js'
 
 export function bindPhotoViewer(stop){
@@ -7,6 +8,13 @@ export function bindPhotoViewer(stop){
   let site,layer,zoom,revision=0,loading
   const hashSite=()=>sites.find(s=>location.hash==='#photos-'+s.id)
   for(const [i,s] of sites.entries())place.add(new Option(String(i+1).padStart(2,'0')+'　'+s.name,s.id))
+  // Keep the period photograph out of both the 3D textures and startup downloads.
+  const raid=$('#raidPhoto'),image=$('#raidImage')
+  $('#raidSource').href=photos.raid[1]
+  $('#raidFull').href=import.meta.env.DEV?'./docs/taihoku-1945.webp':'./taihoku-1945.webp'
+  raid.ontoggle=()=>{
+    if(raid.open&&!image.hasAttribute('src'))image.src=$('#raidFull').href
+  }
   function clear(){
     revision++
     clearTimeout(loading)
@@ -45,7 +53,7 @@ export function bindPhotoViewer(stop){
         status.textContent='無法取得此處航照。請換圖源或開啟外部地圖。'
       }else if(failed){
         status.textContent='部分圖磚無法載入。格紋處缺圖，無法判讀地貌。'
-      }else status.textContent='已收到圖磚，北方朝上。空白區可能缺圖，不能視為空地。'
+      }else status.textContent='已收到圖磚，北方朝上。內容未核實，空白區可能缺圖。'
     }
     for(const tile of tiles){
       const image=new Image()
@@ -60,6 +68,7 @@ export function bindPhotoViewer(stop){
     }
   }
   function choose(next){
+    raid.open=false
     site=next
     zoom=site.zoom
     place.value=site.id

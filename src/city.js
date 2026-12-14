@@ -1,3 +1,4 @@
+import {orderBlocks} from './detail.js'
 import {sidewalkCrowd} from './walk.js'
 import {distantSaloon} from './coachwork.js'
 import {saloonGeometry,saloonMaterial,contactShade} from './saloon.js'
@@ -149,6 +150,7 @@ function paving(){
       geo.setIndex(indices)
       geo.computeVertexNormals()
       const mesh=new T.Mesh(geo,mat)
+      mesh.userData.trim=mat===gutter||mat===stone||mat===stripe
       mesh.receiveShadow=true;group.add(mesh)
     }
     for(let start=0;start<points.length-1;start+=110){
@@ -211,7 +213,7 @@ function factory(root,refresh){
     return materials.get(key)
   }
   function add(type,x,y,z,w,h,d,color,yaw=0,tilt=0,detail=false){
-    const size=detail?222:648
+    const size=detail?155:430
     const key=[type,Math.floor(x/size),Math.floor(z/size),detail].join('|')
     let b=batches.get(key)
     if(!b){b={type,data:[],detail};batches.set(key,b)}
@@ -226,6 +228,7 @@ function factory(root,refresh){
       const sprite=type.startsWith('card')
       const geo=sprite?cutouts[Number(type.at(-1))]:bay?bays[Number(type.at(-1))]:type==='solid'?cube:type==='sedan'?sedan:type==='shade'?shade:plane
       const mesh=new T.InstancedMesh(geo,material(sprite?'tree':bay?type.slice(0,-1):type),data.length)
+      if(type==='solid')mesh.userData.bands=orderBlocks(data)
       data.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color.set(c))})
       if(type==='sedan')mesh.userData={close:geo,far}
       mesh.castShadow=type==='solid'||type==='sedan'||sprite

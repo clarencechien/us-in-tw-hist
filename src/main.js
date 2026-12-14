@@ -1,3 +1,5 @@
+import {simplify,staticTransforms} from './detail.js'
+import {motionBudget} from './playback.js'
 import {bindPhotoViewer} from './photoViewer.js'
 import {chooseSaloon} from './saloon.js'
 import {skyLight} from './sky.js'
@@ -73,10 +75,10 @@ controls.rotateSpeed=.55
 controls.panSpeed=.65
 controls.zoomSpeed=.86
 let width,height,current=-1,phase=-1,model,labels=[],selection=null,flight,scheduled,shotStart,featured
-const ride=driveMode({scene,camera,controls,render:requestDraw,stopTime:pause,close:closePanels,resetSize:resize,quality:roadQuality})
+const ride=driveMode({scene,camera,controls,render:requestDraw,renderNow,stopTime:pause,close:closePanels,resetSize:resize,quality:roadQuality})
 film()
-const base=baseRegion()
-let city,cityStage=-1,movie,roadScale=1,slow=0,fast=0
+const base=staticTransforms(baseRegion())
+let city,cityStage=-1,movie,level=0
 scene.add(base)
 const shadowCenter=new T.Vector3(0,0,0)
 function drawWorld(){
@@ -94,8 +96,9 @@ function drawWorld(){
     sun.shadow.camera.updateProjectionMatrix()
     renderer.shadowMap.needsUpdate=true
   }
-  const limit=road?(roadScale<.8?390:630):Math.max(draft?1750:3000,height*2.6)
-  const nearFog=roadScale<.8?.0042:.0028
+  const budget=draft?2:level
+  const limit=road?(budget===2?365:budget?490:630):Math.max(budget===2?1780:budget?2450:3000,height*(budget===2?2.18:2.6))
+  const nearFog=budget===2?.0042:budget?.0034:.0028
   const farFog=Math.min(.00056,(movie.active?.31:1.45)/Math.max(height,1))
   const density=movie.active?T.MathUtils.lerp(nearFog,farFog,T.MathUtils.smoothstep(ascent,.035,.31)):road?nearFog:farFog
   sky.update(camera,movie.active?movie.state.time:0,density,model)
@@ -104,27 +107,38 @@ function drawWorld(){
   if(model.visible)for(const m of model.children){
     if(!m.isInstancedMesh){
       if(m.userData.coreTerrain){
-        m.visible=!road||Math.max(Math.abs(anchor.x),Math.abs(anchor.z))<1280+limit
+        const distant=budget>0&&!road&&height>245
+        for(const patch of m.children){
+          const s=patch.geometry.boundingSphere
+          patch.visible=patch===m.userData.farTerrain?distant:
+            !distant&&(!road||s.center.distanceToSquared(camera.position)<(s.radius+limit+180)**2)
+        }
       }
       continue
     }
     if(!m.boundingSphere)m.computeBoundingSphere()
-    if(m.userData.far)chooseSaloon(m,camera.position)
     const s=m.boundingSphere
-    m.visible=!road||s.center.distanceToSquared(camera.position)<(s.radius+limit)**2
+    m.visible=s.center.distanceToSquared(camera.position)<(s.radius+limit)**2
+    if(!m.visible)continue
+    if(m.userData.far)chooseSaloon(m,camera.position)
+    simplify(m,camera.position,budget)
   }
   for(const m of city.children){
     const d=m.userData.distance
     if(!d)continue
-    if(m.userData.far)chooseSaloon(m,camera.position)
     const s=m.boundingSphere
-    const reach=road?Math.min(limit,m.userData.streetRange??(d<=480?115:d)):Math.min(limit,d+height*1.3)
+    const reach=road?Math.min(limit,m.userData.streetRange??(d<=480?115:d)):
+      d===480?Math.min(480,limit):Math.min(limit,d+height*1.3)
     m.visible=s.center.distanceToSquared(camera.position)<(s.radius+reach)**2
+    if(!m.visible)continue
+    if(m.userData.far)chooseSaloon(m,camera.position)
+    simplify(m,camera.position,budget)
   }
   for(const layer of base.children)for(const mesh of layer.children){
     if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere()
     const s=mesh.geometry.boundingSphere
-    mesh.visible=s.center.distanceTo(camera.position)<s.radius+limit
+    const reach=mesh.userData.trim?Math.min(limit,road?210:405):limit
+    mesh.visible=s.center.distanceToSquared(camera.position)<(s.radius+reach)**2
   }
   city.userData.walk(camera,movie.active?movie.state.time:ride.time,road)
   renderer.render(scene,camera)
@@ -193,23 +207,27 @@ const player=createPlayer({
   resetShot(){featured=null;requestDraw()}
 })
 function pause(){player.interrupt();movie?.pause()}
-// Use the measured frame interval rather than guessing the user's GPU from
-// the screen size. Change resolution in steps and refine the paused view.
+const sample=motionBudget()
+function sizeBuffer(){
+  const ratio=draft?Math.min(devicePixelRatio,.82,860/width):
+    level===2?Math.min(devicePixelRatio*.74,.84,880/width):
+    level===1?Math.min(devicePixelRatio,1.05,1280/width):
+    Math.min(devicePixelRatio,1.6)
+  if(renderer.getPixelRatio()!==ratio||canvas.width!==Math.floor(width*ratio)||canvas.height!==Math.floor(height*ratio))
+    renderer.setDrawingBufferSize(width,height,ratio)
+}
 function roadQuality(delta){
-  const prior=roadScale
-  if(delta===null){
-    roadScale=1
-    slow=fast=0
-  }else{
-    slow=delta>47?slow+1:0
-    fast=delta<36?fast+1:0
-    if(slow>=3){roadScale=Math.max(.56,roadScale-.22);slow=0}
-    if(fast>=90){roadScale=Math.min(1,roadScale+.22);fast=0}
-  }
-  if(prior!==roadScale)resize()
+  const next=sample(delta)
+  if(next===level)return
+  level=next
+  sizeBuffer()
+  const shadows=!draft&&level<2
+  if(shadows&&!sun.castShadow)renderer.shadowMap.needsUpdate=true
+  sun.castShadow=shadows
+  requestDraw()
 }
 movie=roadMovie({
-  icon,canvas,quality:roadQuality,render:requestDraw,
+  icon,canvas,quality:roadQuality,render:requestDraw,renderNow,
   enter(){
     cancelAnimationFrame(flight)
     player.interrupt()
@@ -250,8 +268,7 @@ function resize(){
   camera.aspect=width/height
   camera.fov=width<760?49:40
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(draft?Math.min(devicePixelRatio,.82,860/width):Math.min(devicePixelRatio,1.6,roadScale<1?1160/width:2)*roadScale)
-  renderer.setSize(width,height)
+  sizeBuffer()
   measureLabels()
   requestDraw()
 }
@@ -278,6 +295,12 @@ function move(end,look,animate=true){
 controls.addEventListener('start',()=>{pause();cancelAnimationFrame(flight)})
 controls.addEventListener('change',requestDraw)
 window.addEventListener('resize',resize)
+// The movie's clock already runs on a display frame. Coalesce asset and
+// resize requests, then render this pose before the browser composites it.
+function renderNow(){
+  if(scheduled)cancelAnimationFrame(scheduled)
+  drawFrame()
+}
 function requestDraw(){
   if(!scheduled)scheduled=requestAnimationFrame(drawFrame)
 }
@@ -566,11 +589,11 @@ function setTime(i){
     const tier=phase===3?2:phase
     if(tier!==cityStage){
       if(city){scene.remove(city);freeModel(city)}
-      city=neighbourhoods(phase,requestDraw)
+      city=staticTransforms(neighbourhoods(phase,requestDraw))
       scene.add(city)
       cityStage=tier
     }
-    model=buildModel(phase)
+    model=staticTransforms(buildModel(phase))
     scene.add(model)
     renderer.shadowMap.needsUpdate=true
     createLabels()

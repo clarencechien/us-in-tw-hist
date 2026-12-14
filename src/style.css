@@ -615,3 +615,6 @@ body:not(.airborne) #filmPhotos{display:none}
 }
 
 @media(max-width:355px){.kicker #where{display:none}}
+#raidPhoto{margin-top:14px;padding:10px 0;border-block:1px solid #d7cfbb}
+#raidPhoto summary{font-weight:600;cursor:pointer}
+#raidImage{display:block;width:100%;height:auto;margin-bottom:5px}

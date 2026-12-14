@@ -160,5 +160,32 @@ export function terrain(map) {
         'fogColor, fogFactor*(1.-.24*ridge*smoothstep(.0009,.0026,fogDensity))'))
   }
   m.receiveShadow=true
-  return m
+  // Draw separate patches at street level, sharing the same vertex data
+  // and normals along all edges. The distant mesh samples the same grid.
+  const root=new T.Group(),stride=269,step=34
+  for(let z=0;z<268;z+=step)for(let x=0;x<268;x+=step){
+    const tile=new T.BufferGeometry(),indices=[]
+    for(const [key,attribute] of Object.entries(geometry.attributes))tile.setAttribute(key,attribute)
+    const bounds=new T.Box3(),p=new T.Vector3()
+    const endX=Math.min(x+step,268),endZ=Math.min(z+step,268)
+    for(let j=z;j<=endZ;j++)for(let i=x;i<=endX;i++){
+      const k=j*stride+i
+      bounds.expandByPoint(p.fromBufferAttribute(position,k))
+      if(j<endZ&&i<endX)indices.push(k,k+stride,k+1,k+stride,k+stride+1,k+1)
+    }
+    tile.setIndex(indices)
+    tile.boundingSphere=bounds.getBoundingSphere(new T.Sphere())
+    const patch=new T.Mesh(tile,m.material)
+    patch.receiveShadow=true
+    root.add(patch)
+  }
+  const far=[]
+  for(let z=0;z<268;z+=2)for(let x=0;x<268;x+=2){
+    const k=z*stride+x
+    far.push(k,k+stride*2,k+2,k+stride*2,k+stride*2+2,k+2)
+  }
+  geometry.setIndex(far)
+  root.add(m)
+  root.userData.farTerrain=m
+  return root
 }

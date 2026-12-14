@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Vector3,DynamicDrawUsage} from 'three'
+import {Group,Vector3,DynamicDrawUsage,PerspectiveCamera} from 'three'
 import {flightPose,orbit,duration,captions} from '../src/flight.js'
 import {tripFrame,liftTime} from '../src/trip.js'
 import {ground} from '../src/terrain.js'
@@ -84,7 +84,10 @@ test('a planted shoe stays put, lifts on the swing and turns at the end of a wal
 test('street motion follows playback, supports rewind and is culled in the air',()=>{
   const root=new Group(),people=sidewalkCrowd(root)
   people.populate(5)
-  const camera={position:tripFrame(0)}
+  const {x,z,heading}=tripFrame(0)
+  const camera=new PerspectiveCamera(71,1.5,.068,12500)
+  camera.position.set(x,1.57,z)
+  camera.rotation.y=heading
   function snapshot(t){
     people.update(camera,t,true)
     return root.children.map(mesh=>{
@@ -96,6 +99,11 @@ test('street motion follows playback, supports rewind and is culled in the air',
   }
   const start=snapshot(0)
   assert.notDeepEqual(start,snapshot(.4))
+  assert.deepEqual(start,snapshot(0))
+  camera.rotation.x=Math.PI/2
+  people.update(camera,0,true)
+  assert.ok(root.children.every(m=>m.count===0))
+  camera.rotation.x=0
   assert.deepEqual(start,snapshot(0))
   people.update(camera,252,false)
   assert.ok(root.children.every(m=>!m.visible&&m.count===0))
