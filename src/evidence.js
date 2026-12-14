@@ -11,13 +11,13 @@ export const sources={
     title:'松山機場與基隆河',
     label:'北市影像地圖・從劍潭山眺望東區',
     url:'https://github.com/learnresearcher/taipei-image-map/blob/c2852f8def687ee5e50f9610b70619d695961aa8/Taipei/Shilin/街上地區/劍潭山/眺望東區.jpg',
-    text:'照片中可見臺北 101，只能對照近年地景。1960 年代的跑道長度、機棚與停機坪配置尚未核實。'
+    text:'連結是近年遠景。另依讀者提供的影像描繪跑道東段、滑行道與河彎。西端、航站立面與機棚仍為示意。'
   },
   village:{
     title:'三張犁的低矮眷村',
     label:'Taiwan.md〈四四南村〉，二手資料',
     url:'https://github.com/frank890417/taiwan-md/blob/f8bdccb3df5dfd9e47ab6db453aa7bcdc09dfe8a/knowledge/Geography/四四南村.md',
-    text:'資料記述四四南村的低矮房舍與 1962 年的合作社。模型將聚落本身和外圍分開處理，村外空地與田地的範圍仍是推估。'
+    text:'資料記述四四南村的低矮房舍與 1962 年的合作社。另依讀者提供的影像分組呈現屋列與空地。村界、戶數及各戶外觀仍為示意。'
   },
   index1963:{
     title:'1963 與 1965 年的臺北航照索引',

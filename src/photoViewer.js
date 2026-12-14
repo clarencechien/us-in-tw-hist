@@ -87,6 +87,8 @@ export function bindPhotoViewer(stop){
   function choose(next){
     scenes.open=false
     scenes.hidden=next.id!=='airport'&&next.id!=='sisi'
+    $('#eastVisit').hidden=scenes.hidden
+    for(const a of $('#eastVisit').querySelectorAll('a'))a.href='#'+a.dataset.view+'-'+next.id
     raid.open=false
     site=next
     zoom=site.zoom

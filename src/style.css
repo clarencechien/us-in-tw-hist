@@ -622,3 +622,14 @@ body:not(.airborne) #filmPhotos{display:none}
 #raidPhoto{margin-top:14px;padding:10px 0;border-block:1px solid #d7cfbb}
 #raidPhoto summary{font-weight:600;cursor:pointer}
 #raidImage{display:block;width:100%;height:auto;margin-bottom:5px}
+#eastVisit:not([hidden]){display:flex;align-items:center;gap:7px;margin:13px 0}
+#eastVisit a{padding:9px 11px;background:var(--ink);color:var(--cream);border-radius:7px;font-size:14px;text-decoration:none}
+#eastVisit a+a{background:#e8e1ce;color:var(--ink)}
+#eastVisit small{margin:0;font-size:12px}
+
+#eastShortcuts{display:flex;width:max-content;align-items:center;gap:4px;margin:6px 0;color:#fff6e1;background:#102e30e8;border-radius:8px;padding:3px 4px;font-size:13px;text-shadow:none}
+#eastShortcuts span{color:#ebc785;padding:0 6px}
+#eastShortcuts a{pointer-events:auto;color:inherit;padding:7px 10px;text-decoration:none;background:#ffffff13;border-radius:5px}
+#eastShortcuts a:hover{color:#ffdc94;background:#ffffff24}
+.airborne #eastShortcuts{display:none}
+@media(max-height:590px){#movie.playing #eastShortcuts{display:none}}

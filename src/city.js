@@ -1,3 +1,6 @@
+import {eastSite} from './footprints.js'
+import {buildEast,paintEast} from './east.js'
+import walls from './assets/period-walls.webp?url&inline'
 import {orderBlocks} from './detail.js'
 import {sidewalkCrowd} from './walk.js'
 import {distantSaloon} from './coachwork.js'
@@ -51,6 +54,7 @@ function landscape(){
     for(const [x,z] of path)c.lineTo(x,z)
     c.strokeStyle=tone;c.lineWidth=width;c.lineJoin='round';c.stroke()
   }
+  paintEast(c,stroke)
   for(const [w,p] of waterways){
     const path=new T.CatmullRomCurve3(p.map(([x,z])=>new T.Vector3(x,0,z))).getPoints(160).map(q=>[q.x,q.z])
     stroke(path,w+65,'#9c9f68');stroke(path,w+32,'#cbbb91');stroke(path,w,'#4e7e81')
@@ -126,11 +130,14 @@ function paving(){
   const materials=[asphalt(),lawn()].map(map=>new T.MeshLambertMaterial({map,side:T.DoubleSide}))
   const stone=new T.MeshLambertMaterial({color:'#beb79f',side:T.DoubleSide,map:asphalt()})
   stone.color.multiplyScalar(3.45)
+  const earth=new T.MeshLambertMaterial({map:asphalt(),color:'#e4c49f',side:T.DoubleSide})
+  earth.color.multiplyScalar(1.65)
   const gutter=new T.MeshLambertMaterial({color:'#514f46',side:T.DoubleSide})
   const stripe=new T.MeshLambertMaterial({color:'#d1c8a4',side:T.DoubleSide})
   for(let id=3;id<routes.length;id++){
     const points=samples[id],half=routes[id].width*.5
     const h=.12+id*.0014
+    const alley=routes[id].kind==='alley'
     function band(start,end,edges,mat,dashed=false){
       if(edges[0][0]>edges.at(-1)[0])edges.reverse()
       const verts=[],uv=[],indices=[]
@@ -156,14 +163,14 @@ function paving(){
     for(let start=0;start<points.length-1;start+=110){
       const end=Math.min(points.length-1,start+110)
       const bank=routes[id].kind==='hill'
-      band(start,end,[[-half,h],[half,h]],materials[0])
-      if(!bank)for(const side of [-1,1]){
+      band(start,end,[[-half,h],[half,h]],alley?earth:materials[0])
+      if(!bank&&!alley)for(const side of [-1,1]){
         band(start,end,[[side*half,h+.015],[side*(half-.36),h+.015]],gutter)
         band(start,end,[[side*half,h-.04],[side*(half+.14),h+.065],[side*(half+.31),h+.065]],stone)
       }
       if(half>5.2)band(start,end,[[-.085,h+.025],[.085,h+.025]],stripe,true)
       for(const s of [-1,1]){
-        const edge=half+(bank?.82:2.15)
+        const edge=half+(alley?.39:bank?.82:2.15)
         band(start,end,[[s*half,.085],[s*edge,.085]],stone)
         band(start,end,[[s*edge,.05],[s*32,-.09],[s*51,-4],[s*66,-14]],materials[1])
       }
@@ -188,6 +195,17 @@ function factory(root,refresh){
   materials.set('shade',contactShade())
   const stock={
     brick:()=>facade(true), arcade:()=>facade(false),tile:tiledRoof,tree:()=>entourage(refresh),
+  }
+  const wallPanels=[.505,.005].map(y=>{
+    const geo=new T.PlaneGeometry(),uv=geo.attributes.uv
+    for(let i=0;i<uv.count;i++)uv.setXY(i,.002+.996*uv.getX(i),y+.49*uv.getY(i))
+    return geo
+  })
+  stock.wall=()=>{
+    const map=new T.TextureLoader().load(walls,()=>refresh?.())
+    map.colorSpace=T.SRGBColorSpace
+    map.anisotropy=4
+    return map
   }
   // All four shop bays share one compressed diffuse atlas. Inset the UVs
   // slightly so the next shop never bleeds across the edge at an angle.
@@ -224,10 +242,11 @@ function factory(root,refresh){
   function finish(){
     const color=new T.Color()
     for(const {type,data,detail} of batches.values()){
+      const wall=type.startsWith('wall')
       const bay=type.startsWith('bay')||type.startsWith('upper')
       const sprite=type.startsWith('card')
-      const geo=sprite?cutouts[Number(type.at(-1))]:bay?bays[Number(type.at(-1))]:type==='solid'?cube:type==='sedan'?sedan:type==='shade'?shade:plane
-      const mesh=new T.InstancedMesh(geo,material(sprite?'tree':bay?type.slice(0,-1):type),data.length)
+      const geo=wall?wallPanels[Number(type.at(-1))]:sprite?cutouts[Number(type.at(-1))]:bay?bays[Number(type.at(-1))]:type==='solid'?cube:type==='sedan'?sedan:type==='shade'?shade:plane
+      const mesh=new T.InstancedMesh(geo,material(wall?'wall':sprite?'tree':bay?type.slice(0,-1):type),data.length)
       if(type==='solid')mesh.userData.bands=orderBlocks(data)
       data.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color.set(c))})
       if(type==='sedan')mesh.userData={close:geo,far}
@@ -408,7 +427,7 @@ export function neighbourhoods(phase,refresh){
     add('shade',x,y+.023,z,1,1,length,'#ffffff',yaw,0,true)
   }
   function reserved(x,z){
-    return Math.abs(z-2472)<35&&Math.abs(x-8320)<32 ||
+    return eastSite(x,z)||Math.abs(z-2472)<35&&Math.abs(x-8320)<32 ||
       Math.abs(z-3090)<135&&Math.abs(x+668)<154 ||
       Math.abs(z-3690)<115&&Math.abs(x+1090)<88 ||
       Math.abs(z-3138)<30&&Math.abs(x+1433)<25 ||
@@ -475,7 +494,7 @@ export function neighbourhoods(phase,refresh){
     for(let d=24;d<length-40;d+=hill?50:39){
       const p=pose(id,d,width/2+1.12)
       if(Math.max(Math.abs(p.position.x),Math.abs(p.position.z))<910&&id!==7)continue
-      if(locate(p.position.x,p.position.z,30)?.index!==id)continue
+      if(eastSite(p.position.x,p.position.z)||locate(p.position.x,p.position.z,30)?.index!==id)continue
       const {block}=site(p.position.x,p.position.z,p.position.y,p.yaw)
       block(0,4,0,.22,8.2,.22,'#645341')
       block(0,7.8,0,2.23,.17,.18,'#564639',true)
@@ -539,19 +558,6 @@ export function neighbourhoods(phase,refresh){
     for(let j=0;j<4;j++)inn.panel('arcade',j*10-15,3.51,8.04,9.96,6.92,'#c4ad8c')
     for(const s of [-1,1])inn.block(0,8.2,s*4.45,43,.38,10,'#55514a',false,s*.29)
     sign('溫 泉 旅 館','',x,y+3.71,z+8.4,12,1.55,0,'#743e29')
-  }
-  if(phase>=2){
-    for(let row=0;row<5;row++){
-      const z=4800+row*18
-      box(3633,.016,z-8,188,.13,4.2,'#b5a47f')
-      for(let col=0;col<6;col++){
-        const x=3560+col*29
-        cottage(x,z,0,Math.PI,2.18)
-        if((row+col)%3===1)tree(x-11,0,z-5.8,7+r()*5,.56)
-        box(x,.8,z+5.3,24,1.75,.29,'#9b593b')
-      }
-    }
-    for(const x of [3540,3727])box(x,.025,4813,5,.14,128,'#b5a47f')
   }
   for(let row=0;row<4;row++)for(let col=0;col<3;col++){
     const x=1000+col*59,z=6030+row*56
@@ -638,24 +644,7 @@ export function neighbourhoods(phase,refresh){
     for(let j=0;j<2;j++)for(const k of [-1,1])
       t.block(0,8+j*4,k*(5-j),31-j*5,.8,12-j*2,'#ad692d',false,k*.34)
   }
-  box(2850,.33,900,2180,.38,59,'#8b897b',.047)
-  for(let i=0;i<43;i++)box(1820+i*48,.57,949-i*2.26,25,.05,1.25,'#e9e0c7',.047)
-  for(let i=0;i<5;i++)cottage(2730+60*i,1170,.06,0,3)
-  const terminal=site(2890,1203,0,0)
-  terminal.block(0,4,0,93,8.4,21,'#c4b795')
-  terminal.block(0,8.42,0,96,.65,23,'#ada696')
-  for(let i=-9;i<=9;i++)terminal.block(i*4.7,4.13,10.5,3.5,6.1,.55,'#484d49')
-  terminal.block(0,14,0,11,12,11,'#d2c8ab')
-  terminal.block(0,20,0,14,3.46,14,'#475454')
-  terminal.block(0,21.91,0,15,.64,15,'#dcd3b7')
-  // Field apron, hangars and taxiway south of the runway.
-  box(2855,.015,1103,712,.31,74,'#958f7e')
-  for(const x of [2580,3170])box(x,.03,1010,29,.32,147,'#958f7e')
-  for(const x of [2550,2626,3100,3176]){
-    box(x,6.01,1172,67,12.45,51,'#a5a69b')
-    box(x,5.43,1146,61,10.83,.7,'#4c524f')
-    for(const s of [-1,1])box(x,14.22,1172+s*13.11,70,.67,27.64,'#888b83',0,s*.17)
-  }
+  buildEast(phase,{box,site,tree,parked,sign})
   if(phase===5){
     sign('U.S. NAVY EXCHANGE','',344,6.3,222.36,55,3.4,0,'#234745')
     for(let i=0;i<16;i++)box(277+i*8.95,3.3,222.94,.57,6.6,.68,'#ede3ce')

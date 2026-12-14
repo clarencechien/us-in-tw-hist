@@ -342,6 +342,12 @@ $('#minus').onclick=()=>zoom(1.45)
 $('#drive').onclick=()=>{
   if(movie.active){
     const state=movie.state
+    if(state.time>=352&&state.time<378){
+      const hash=state.time<364?'#street-airport':'#street-sisi'
+      if(location.hash===hash)visitEast()
+      else location.hash=hash
+      return
+    }
     const {x,z}=controls.target
     movie.close()
     player.history()
@@ -636,7 +642,35 @@ const browse=bindPhotoViewer(()=>{pause();ride.brake()})
 $('#filmPhotos').onclick=()=>browse($('#chapter').textContent)
 $('#stopPhotos').onclick=()=>browse($('#stopName').textContent)
 $('#openSurvey').onclick=()=>browse(selection?.name||(movie.active?$('#chapter'):$('#stopName')).textContent)
+function visitEast(){
+  const match=/^#(street|air)-(airport|sisi)$/.exec(location.hash)
+  if(!match)return
+  const [,view,id]=match
+  if(view==='air'){
+    movie.open()
+    movie.pause()
+    movie.jump(id==='airport'?358:370)
+    return
+  }
+  movie.close()
+  pause()
+  closePanels()
+  cancelAnimationFrame(flight)
+  player.history()
+  if(phase!==5)setTime(timeline.length-1)
+  ride.enter(phase)
+  ride.visit(id,!reduced.matches&&!document.hidden)
+}
+window.addEventListener('hashchange',visitEast)
+for(const a of document.querySelectorAll('#eastShortcuts a')){
+  a.onclick=event=>{
+    if(location.hash!==a.hash)return
+    event.preventDefault()
+    visitEast()
+  }
+}
 ride.ready.then(()=>{
+  visitEast()
   $('#loading').hidden=true
   if(movie.active&&!document.hidden&&!reduced.matches&&!movie.playing&&movie.state.time===0&&!document.querySelector('dialog[open]'))movie.toggle()
 })

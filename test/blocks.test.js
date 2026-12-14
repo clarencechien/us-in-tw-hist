@@ -31,14 +31,14 @@ test('basin blocks extend behind the main roads while keeping the carriageways a
   assert.ok(late.lanes>10000)
   for(const [name,count] of late.counts){
     // Yuanshan, the runway, the forest park and dormitory streets have bespoke scenery.
-    if(['圓山','松山機場','陽明山公園','陽明山・山仔后'].includes(name))continue
+    if(['圓山','松山機場','四四南村','陽明山公園','陽明山・山仔后'].includes(name))continue
     assert.ok(count>250,name+' '+count)
   }
-  assert.ok(late.counts.get('大稻埕')>late.counts.get('四四南村')*2)
+  assert.equal(late.counts.get('四四南村'),0) // bespoke rows, no generic blocks
   assert.ok(late.terraces>0)
   const early=survey(0)
   assert.equal(early.terraces,0)
   assert.ok(early.total<late.total)
   assert.ok(early.counts.get('天母')<late.counts.get('天母'))
-  assert.ok(early.counts.get('四四南村')<late.counts.get('四四南村')*.5)
+  assert.equal(early.counts.get('四四南村'),0)
 })

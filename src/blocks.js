@@ -1,6 +1,7 @@
 // A layout in local metres, not a cadastral survey. The envelopes are deliberately
 // broad: interpolate neighbourhoods, not rows of houses along the tour spline.
 // [centre east, south, east radius, south radius, early strength, late strength]
+import {eastSite} from './footprints.js'
 import {CatmullRomCurve3,Vector3} from 'three'
 import {waterways,height} from './region.js'
 import {random,ground} from './terrain.js'
@@ -55,7 +56,7 @@ export function riverside(x,z){
 }
 export function protectedLot(x,z){
   return Math.abs(x)<1130&&Math.abs(z)<1260 ||
-    x>1680&&x<4030&&z>596&&z<1230 ||
+    !!eastSite(x,z) ||
     Math.abs(x+668)<142&&Math.abs(z-3020)<76 ||
     Math.abs(x+667)<531&&Math.abs(z-2946)<41 ||
     Math.abs(x-8320)<314&&Math.abs(z-2507)<22 ||

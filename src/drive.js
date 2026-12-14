@@ -16,11 +16,27 @@ const v=(...coords)=>new T.Vector3(...coords)
 const codes=['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
 export function driveMode({scene,camera,controls,render,renderNow,stopTime,close,resetSize,quality}){
   let active=false,phase=5,index=0,distance=102,offset=0,speed=0,automatic=false
+  const speedLimits={homes:8,forecourt:5,alley:4}
   let manual=null,stopList=[],routeSign=1,passenger=false
   function carState(){
     if(manual)return manual
     const {position:p,yaw:heading}=pose(index,distance,routeSign*lane(index,distance,0,phase))
     return {x:p.x,z:p.z,heading:heading+(routeSign<0?Math.PI:0),index,distance}
+  }
+  function visit(id,play){
+    brake()
+    index=routes.findIndex(r=>r.kind===(id==='airport'?'forecourt':'alley'))
+    distance=id==='airport'?57:93
+    routeSign=1
+    manual=viewTarget=null
+    cockpit=passenger=true
+    offset=yaw=pitch=0
+    updateRoute()
+    auto(play)
+    $('#seat').textContent='跟車視角'
+    if(!play)yaw=id==='airport'?-.48:-.51
+    if(play)start()
+    render()
   }
   function startAt(x,z){
     brake()
@@ -111,7 +127,8 @@ export function driveMode({scene,camera,controls,render,renderNow,stopTime,close
       const angle=pose(index,distance).yaw
       if(manual)routeSign=Math.cos(manual.heading-angle)<0?-1:1
       manual=viewTarget=null
-      yaw=pitch=0
+      yaw=routes[index].kind==='forecourt'?-.48:routes[index].kind==='alley'?-.51:0
+      pitch=0
     }
   }
   function brake(){
@@ -351,7 +368,8 @@ export function driveMode({scene,camera,controls,render,renderNow,stopTime,close
     const reverse=held.has('KeyS')||held.has('ArrowDown')
     const steer=+(held.has('KeyD')||held.has('ArrowRight'))- +(held.has('KeyA')||held.has('ArrowLeft'))
 
-    const target=automatic?(index<3?10:routes[index].kind==='homes'?8:16):go?17:reverse?-6:0
+    const speedLimit=speedLimits[routes[index].kind]
+    const target=automatic?(index<3?10:speedLimit??16):go?17:reverse?-6:0
     const accel=target===0?12:6
     speed+=clamp(target-speed,-accel*dt,accel*dt)
     streetTime+=dt
@@ -470,5 +488,5 @@ export function driveMode({scene,camera,controls,render,renderNow,stopTime,close
   canvas.addEventListener('lostpointercapture',()=>{drag=null})
   function forward(){yaw=pitch=0;viewTarget=null;render()}
   $('#ahead').onclick=forward
-  return {get active(){return active},get time(){return streetTime},ready,takeWheel,press,shoot,driverBounds,wrap,enter,leave,setPhase,jump,orient,brake,forward,carState,startAt}
+  return {get active(){return active},get time(){return streetTime},ready,takeWheel,visit,press,shoot,driverBounds,wrap,enter,leave,setPhase,jump,orient,brake,forward,carState,startAt}
 }

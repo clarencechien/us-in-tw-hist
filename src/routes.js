@@ -49,6 +49,7 @@ export function pose(index,distance,shift=0){
 export function routeLabel(i,phase){
   let name=routes[i].name
   if(phase<2){
+    if(routes[i].kind==='alley')return '三張犁小徑'
     if(i===0)return routes[0].early
     if(i===1)return '東西向小徑'
     name=name.replace('陽明山','草山').replace('臺大','臺北帝大')
