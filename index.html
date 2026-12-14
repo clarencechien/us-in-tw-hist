@@ -158,15 +158,15 @@
         </div>
       </div>
     </div>
-    <p class="mapNote">點選站點或道路可更換起點。39 條示意路線涵蓋現今臺北 12 區的代表地點，未逐街測繪。</p>
+    <p class="mapNote">點選站點或道路可更換起點。40 條示意路線涵蓋現今臺北 12 區的代表地點，未逐街測繪。</p>
   </dialog>
   <dialog id="sources">
     <div class="panelhead"><h2>史料與重建說明</h2><button data-icon="close" aria-label="關閉"></button></div>
     <button id="openSurvey" data-icon="map">逐站查航照與照片</button>
     <h3>從中山北路向北望</h3>
     <p>本圖以一張標有「台北，台灣 1960 年代」的斜航拍照片為依據，依道路、橋梁、河彎與建物相對位置手工建模。照片的確切年份與拍攝者待考。圓山外的全市地形依 SRTM 雷達高程示意。舊城街屋、外圍聚落與田地依年代和區位推估。1963、1965 年航照僅查到索引，棟數、密度與店招未逐戶核對。</p>
-    <p>軍官右座行程與環城航拍均為想像的路線。航拍壓縮了飛行時間，模擬當年底片的色調。雙臂、方向盤和行人由程式帶動。眷村磚牆、航站窗面、店面、車身、路面、駕駛兵的臉部與手部材質、樹木與雲層使用 AI 生成素材。吉普車可行駛 39 條道路，街廓內的小巷供觀景。上方的「歷史片」開關可切換為全彩。</p>
-    <p>松山機場東段和三張犁屋列參考兩張讀者提供的圖像。暫依 1969 年衛星圖磚位置比對，年份與出處待確認。西段、航站立面、招牌、巷道和住戶細節均為示意。</p>
+    <p>軍官右座行程與環城航拍均為想像的路線。航拍壓縮了飛行時間，模擬當年底片的色調。雙臂、方向盤和行人由程式帶動。眷村磚牆、航站窗面、店面、車身、路面、駕駛兵的臉部與手部材質、樹木與雲層使用 AI 生成素材。吉普車可行駛 40 條道路，街廓內的小巷供觀景。上方的「歷史片」開關可切換為全彩。</p>
+    <p>松山機場兩端、南側街道與三張犁的空地和屋列參考六張讀者提供的圖像。暫依 1969 年衛星圖磚位置比對，年份與出處待確認。跑道接縫相差約 60 公尺。河道銜接、航站立面、招牌、巷道和住戶細節均為示意。</p>
     <h3>怎麼讀時間軸</h3>
     <p>1945 年日本宣布投降、簽署降書、在臺北舉行受降典禮，是三件相繼發生的事。在臺受降由中華民國代表執行。美軍顧問團於 1951 年來臺，協防司令部於 1955 年成立。</p>
     <p>時間軸以事件為界。戰前景觀、神宮拆建和營區出現先後為推估。單位成立年份並不代表各棟建築落成或遷入的日期。模型沿用同一河道，未逐年還原地形、戰損及每棟建築。1960 年代場景採用中山橋拓寬前的形制。</p>
@@ -196,8 +196,20 @@
     </div>
     <div id="eastVisit" hidden>
       <a data-view="street">吉普車看街景</a><a data-view="air">空中看全景</a>
+      <a id="visitSouth" href="#street-south">南側街道</a>
       <small>3D 示意</small>
     </div>
+    <details id="tracePanel" hidden>
+      <summary>比對我的照片與模型描線</summary>
+      <p class="surveyMeta" id="traceCaption"></p>
+      <div id="traceFrame">
+        <div id="traceImages"></div>
+        <canvas id="traceOverlay" aria-hidden="true"></canvas>
+      </div>
+      <label class="traceSlide">描線濃度<input type="range" min="0" max="100" step="1" id="traceOpacity" value="85"></label>
+      <p class="surveyMeta">點圖格選擇北向朝上的正方形圖磚。照片只在本機顯示，關閉查照或換站就會清除。</p>
+      <span id="traceMessage" role="status"></span>
+    </details>
     <p class="surveyMeta"><span id="surveyAnchor"></span> <a id="surveyCredit" target="_blank" rel="noreferrer"></a></p>
     <div class="surveyTools">
       <button id="fetchSurvey">載入影像</button>
@@ -225,7 +237,7 @@
       <a id="raidFull" target="_blank" rel="noopener"><img id="raidImage" width="1365" height="1743" alt="臺北市街上空可見濃煙及街廓，原圖下緣有英文註記">另開大圖 ↗</a>
       <p class="surveyMeta">美國陸軍航空軍攝，公有領域。<a href="https://commons.wikimedia.org/wiki/File:Taihoku_Air_Raid_1945.jpg" target="_blank" rel="noreferrer">典藏圖說</a> · <a id="raidSource" target="_blank" rel="noreferrer">Taiwan.md 影像副本</a></p>
     </details>
-    <p class="surveyMeta">座標只供查找附近影像。圖層年份依<a href="https://github.com/cypresswoo/liugong_canal_map/blob/a4104c03fbc6b28f282bc57aeb1267e6cb8da670/data/layers.js" target="_blank" rel="noreferrer">航照索引</a>，不代表照片拍攝日期。圖層未逐張核實。松山與三張犁另參考兩張讀者提供的圖像。</p>
+    <p class="surveyMeta">座標只供查找附近影像。圖層年份依<a href="https://github.com/cypresswoo/liugong_canal_map/blob/a4104c03fbc6b28f282bc57aeb1267e6cb8da670/data/layers.js" target="_blank" rel="noreferrer">航照索引</a>，不代表照片拍攝日期。圖層未逐張核實。松山與三張犁另參考六張讀者提供的圖像。</p>
   </dialog>
   <div id="loading">正在重建臺北街景與山勢…</div>
 </main>

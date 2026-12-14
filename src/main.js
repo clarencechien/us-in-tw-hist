@@ -643,8 +643,8 @@ $('#filmPhotos').onclick=()=>browse($('#chapter').textContent)
 $('#stopPhotos').onclick=()=>browse($('#stopName').textContent)
 $('#openSurvey').onclick=()=>browse(selection?.name||(movie.active?$('#chapter'):$('#stopName')).textContent)
 function visitEast(){
-  const match=/^#(street|air)-(airport|sisi)$/.exec(location.hash)
-  if(!match)return
+  const match=/^#(street|air)-(airport|sisi|south)$/.exec(location.hash)
+  if(!match||location.hash==='#air-south')return
   const [,view,id]=match
   if(view==='air'){
     movie.open()

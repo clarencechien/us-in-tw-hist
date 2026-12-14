@@ -11,7 +11,7 @@ export const sources={
     title:'松山機場與基隆河',
     label:'北市影像地圖・從劍潭山眺望東區',
     url:'https://github.com/learnresearcher/taipei-image-map/blob/c2852f8def687ee5e50f9610b70619d695961aa8/Taipei/Shilin/街上地區/劍潭山/眺望東區.jpg',
-    text:'連結是近年遠景。另依讀者提供的影像描繪跑道東段、滑行道與河彎。西端、航站立面與機棚仍為示意。'
+    text:'連結是近年遠景。另依讀者提供的影像描繪跑道兩端、滑行道、河彎與南側街道。河道接縫、航站立面與機棚仍為示意。'
   },
   village:{
     title:'三張犁的低矮眷村',

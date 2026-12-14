@@ -1,3 +1,4 @@
+import {bindTrace} from './trace.js'
 import {photos} from './photoLinks.js'
 import {sites,siteFor,layers,frameTiles,coronaFrame} from './aerial.js'
 
@@ -11,6 +12,7 @@ export function bindPhotoViewer(stop){
   const hashSite=()=>sites.find(s=>location.hash==='#photos-'+s.id)
   for(const [i,s] of sites.entries())place.add(new Option(String(i+1).padStart(2,'0')+'　'+s.name,s.id))
   // Keep the period photograph out of both the 3D textures and startup downloads.
+  const trace=bindTrace()
   const scenes=$('#usgsScenes')
   const catalogue=JSON.parse(footprintData)
   $('#sceneSource').href=catalogue.source
@@ -85,10 +87,12 @@ export function bindPhotoViewer(stop){
     }
   }
   function choose(next){
+    trace.select(next.id)
     scenes.open=false
     scenes.hidden=next.id!=='airport'&&next.id!=='sisi'
     $('#eastVisit').hidden=scenes.hidden
-    for(const a of $('#eastVisit').querySelectorAll('a'))a.href='#'+a.dataset.view+'-'+next.id
+    $('#visitSouth').hidden=next.id!=='airport'
+    for(const a of $('#eastVisit').querySelectorAll('a[data-view]'))a.href='#'+a.dataset.view+'-'+next.id
     raid.open=false
     site=next
     zoom=site.zoom
@@ -138,6 +142,7 @@ export function bindPhotoViewer(stop){
   $('#surveyPlus').onclick=()=>scale(1)
   $('#surveyClose').onclick=()=>modal.close()
   modal.onclose=()=>{
+    trace.clear()
     clear()
     if(hashSite()&&location.protocol.startsWith('http'))history.replaceState(null,'',location.pathname+location.search)
   }

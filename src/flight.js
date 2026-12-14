@@ -16,8 +16,8 @@ const keys=[
   [322,6660,-1090,0,1010,1260,-164],
   [336,8320,2430,0,1070,1190,-202],
   [345,5690,2480,0,1050,1080,-247],
-  [358,3390,574,0,1250,644,-347],
-  [370,3870,4840,0,748,580,-321],
+  [358,2880,760,0,1910,825,-358],
+  [370,3800,4720,0,805,522,-349],
   [385,4740,9370,0,1230,1460,-226],
   [396,1550,9300,0,1200,1350,-282],
   [407,1060,6320,0,880,1080,-322],
@@ -52,7 +52,7 @@ export function flightPose(time,mobile=false){
   const phone=mobile?1-ease:0
   // A narrow screen would otherwise crop both the runway end and river.
   const east=mobile?1-MathUtils.smoothstep(Math.abs(t-358),0,10):0
-  const target=new Vector3(read(1)+420*east,read(3),read(2)+103*phone)
+  const target=new Vector3(read(1)+805*east,read(3),read(2)+103*phone)
   const angle=read(6)*Math.PI/180
   const reach=read(5)+187*phone
   const eye=target.clone().add(new Vector3(Math.sin(angle)*reach+24-15*phone,read(4)+53*phone,Math.cos(angle)*reach))

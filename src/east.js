@@ -1,4 +1,4 @@
-import {air,south,strips,roofs,bend} from './footprints.js'
+import {air,south,strips,roofs,bend,westBank,clearings,ovals,sidePaths,boundaries,openGround,detail,west,southeast} from './footprints.js'
 import {locate} from './routes.js'
 import {random} from './terrain.js'
 
@@ -37,16 +37,38 @@ export function paintEast(c,stroke){
     stroke(points.map(p=>south(...p)),9,'#b0a588')
   }
   c.save()
-  c.translate(...air(0,204))
-  c.rotate(.054)
+  c.translate(...air(0,207.5))
+  c.rotate(.046)
   c.fillStyle='#8b955d'
-  c.fillRect(-1290,-115,2680,507)
+  c.fillRect(-1370,-115,2720,514)
   for(let i=0;i<460;i++){
     c.fillStyle=i%2?'#54553418':'#d5d29618'
     c.fillRect(-1290+r()*2490,-105+r()*478,r()*203,3+r()*12)
   }
   c.restore()
   c.save()
+  function fill(outline,colour){
+    c.beginPath()
+    for(const p of outline)c.lineTo(...p)
+    c.closePath()
+    c.fillStyle=colour
+    c.fill()
+  }
+  for(const poly of clearings)fill(poly,'#818557')
+  for(const path of sidePaths){
+    stroke(path,14,'#7d755d')
+    stroke(path,8,'#c2b699')
+  }
+  for(const [i,oval] of ovals.entries()){
+    fill(oval,i?'#827f50':'#76834e')
+    stroke(oval,i?8:13,'#c7b798')
+  }
+  // A darker continuous strip is visible below the rectangular parcels.
+  fill(openGround,'#5f7149')
+  for(const [x,y,w,h,colour] of [[118,62,48,59,'#85895c'],[169,63,56,14,'#9e9666'],[169,81,56,41,'#848355']]){
+    fill([[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(p=>detail(...p)),colour)
+  }
+  for(const path of boundaries)stroke(path,7,'#c2af8b')
   c.lineCap='round'
   for(const [w,path] of strips.slice(1)){
     const xy=path.map(p=>air(...p))
@@ -73,9 +95,14 @@ export function buildEast(phase,{box,site,tree,parked,sign}){
   runway.block(span/2,.08,0,span,.3,57,'#afa998')
   for(const side of [-1,1])runway.block(span/2,.24,side*27,span,.03,1.3,'#e6e0ca')
   for(let i=40;i<span-35;i+=53)runway.block(i,.25,0,27,.045,1.55,'#eee7d5')
-  for(let i=0;i<8;i++)runway.block(span-20,.25,(i-3.5)*5.5,24,.05,3.1,'#e9e2cf')
-  // Foreground south of the supplied crop is an interpretation. Keep the
-  // existing terminal site and hangar sites, without the row of cottages.
+  for(const x of [20,span-20])for(let i=0;i<8;i++)
+    runway.block(x,.25,(i-3.5)*5.5,24,.05,3.1,'#e9e2cf')
+  // The strong patch crosses the horizontal seam at the south apron.
+  // The terminal and hangar elevations remain illustrative.
+  const [ax,az]=west(210,252)
+  box(ax,-.068,az,202,.16,111,'#b1aa98')
+  link(...west(168,245),...west(189,257),26,'#c4bda9',-.04)
+  link(...west(241,244),...west(246,263),21,'#c4bda9',-.04)
   box(2870,-.055,1062,857,.22,168,'#a9a18b')
   for(let j=0;j<12;j++)box(2470+j*68,.065,1062,.34,.03,166,'#767468')
   for(let j=0;j<5;j++)box(2870,.065,1000+j*31,852,.03,.25,'#878275')
@@ -138,8 +165,8 @@ export function buildEast(phase,{box,site,tree,parked,sign}){
     if(j%6===1)tree(x,0,1219,6+r()*3,r())
   }
   // Keep banks irregular at a distance without adding generic city blocks.
-  for(let j=1;j<bend.length;j++){
-    const [x,z]=bend[j-1],[u,v]=bend[j]
+  for(const bank of [westBank,bend.slice(2)])for(let j=1;j<bank.length;j++){
+    const [x,z]=bank[j-1],[u,v]=bank[j]
     for(let i=0;i<36;i++){
       const t=r(),s=(r()<.5?-1:1)*(60+r()*51)/Math.hypot(u-x,v-z)
       const px=x+(u-x)*t-(v-z)*s,pz=z+(v-z)*t+(u-x)*s
@@ -147,12 +174,29 @@ export function buildEast(phase,{box,site,tree,parked,sign}){
     }
   }
   if(phase<2)return
+  for(const line of [...boundaries,...ovals]){
+    for(let j=1;j<line.length;j++)link(...line[j-1],...line[j],line.length>40?7:4.5,'#c3b496',-.1)
+  }
+  // Shallow field ridges and the diagonal path on the enlarged crop.
+  // No buildings or tree rows inside the unclassified dark area.
+  for(let i=0;i<5;i++)link(...detail(119,67+i*11),...detail(165,68+i*11),.7,'#64683d',-.06)
+  for(let i=0;i<11;i++){
+    const a=detail(40+i*5,141+i*4.4)
+    safeTree(a[0]-6,0,a[1]+13,r()*5+5)
+  }
+  for(const line of sidePaths.slice(0,5)){
+    for(let i=0;i<42;i++){
+      const j=Math.floor(r()*(line.length-1)),[x,z]=line[j],[u,v]=line[j+1],t=r()
+      const px=x+(u-x)*t-10,pz=z+(v-z)*t-10
+      if(pz<1350&&px>1490)safeTree(px,0,pz,5+r()*5)
+    }
+  }
   // Break up the continuous repeating field texture with yard surfaces,
   // footpaths and vegetation at the edges of the observed roof groups.
-  for(const [x,z,w,d] of [[3850,4805,242,186],[3884,5050,271,310],[4115,4837,163,150],[3320,5160,780,318]]){
+  for(const [x,z,w,d] of [[3850,4856,242,86],[3884,5050,271,310],[4115,4889,163,85],[3320,5160,780,318]]){
     box(x,-.22,z,w,.11,d,'#8c875e')
   }
-  for(const [u,v,a,b] of [[99,170,99,225],[113,195,113,228],[129,195,129,230],
+  for(const [u,v,a,b] of [[99,182,99,225],[113,195,113,228],[129,195,129,230],
       [95,195,143,195],[96,227,134,227],[3,212,99,212],[21,225,96,225],[6,232,98,232]]){
     link(...south(u,v),...south(a,b),6,'#afa186',-.07,.06)
   }
@@ -160,7 +204,7 @@ export function buildEast(phase,{box,site,tree,parked,sign}){
     const q=locate(x,z,24)
     if(!q||q.gap>q.half+3)tree(x,y,z,h,r()*3)
   }
-  for(const [u,v,a,b] of [[93,172,94,226],[136,193,149,241],[65,187,78,193],[175,124,209,164],[102,231,115,251],[28,190,92,187],[10,205,73,206],[175,70,221,137]]){
+  for(const [u,v,a,b] of [[93,185,94,226],[136,193,149,241],[65,187,78,193],[175,124,209,164],[102,231,115,251],[28,190,92,187],[10,205,73,206],[175,70,221,137]]){
     const p=south(u,v),q=south(a,b)
     for(let j=0;j<40;j++){
       const f=r()
@@ -170,12 +214,36 @@ export function buildEast(phase,{box,site,tree,parked,sign}){
 
   // Secondary roof bands are kept as simple volumes. Trace only the
   // orientation and extent of the groups, not the use of individual sheds.
-  function band(x1,y1,x2,y2,width){
-    const [x,z]=south(x1,y1),[u,v]=south(x2,y2)
+  function band(x1,y1,x2,y2,width,project=south){
+    const [x,z]=project(x1,y1),[u,v]=project(x2,y2)
     const w=Math.hypot(u-x,v-z)
-    const {block}=site((x+u)/2,(z+v)/2,0,Math.atan2(z-v,u-x))
-    block(0,2.8,0,w,6,width,'#867962')
-    for(const s of [-1,1])block(0,6.4,width*.255*s,w+1,.44,width*.55,'#b6afa1',false,s*.15)
+    // These coarse roof strokes cross some of the approximate street axes.
+    // Clip beside roads in world space before adding the two roof slopes.
+    const {block}=site(x,z,0,Math.atan2(z-v,u-x))
+    const count=Math.ceil(w/5),step=w/count
+    let start=0
+    for(let i=0;i<=count;i++){
+      const t=(i+.5)/count
+      const road=locate(x+(u-x)*t,z+(v-z)*t,36)
+      if(i<count&&(!road||road.gap>road.half+width*.54+4))continue
+      const span=(i-start)*step,mid=(i+start)*step/2
+      start=i+1
+      if(span<10)continue
+      block(mid,2.8,0,span,6,width,'#867962')
+      const panels=Math.ceil(span/29),pitch=span/panels
+      for(const s of [-1,1]){
+        block(mid,5.48,width*.51*s,span,.21,.48,'#625e52')
+        for(let n=0;n<panels;n++){
+          const tone=['#aaa390','#b6afa1','#bdb4a0','#b0a992'][(n+Math.floor(w))%4]
+          block(mid+(n+.5-panels/2)*pitch,6.4,width*.255*s,pitch+.08,.44,width*.55,tone,false,s*.15)
+        }
+      }
+    }
+  }
+  // Narrow east-west roofs visible just south and east of the airport.
+  for(const row of [[63,67,88,66,15],[65,71,96,70,14],[65,77,90,76,12],
+    [61,95,94,94,13],[70,102,94,101,11],[32,137,53,136,11],[67,141,89,140,14]]){
+    band(...row,southeast)
   }
   for(const row of [[174,76,209,119,18],[183,68,218,111,18],[192,60,226,103,23],[201,57,235,99,25],
     [212,56,244,96,22],[222,56,251,90,20],[131,157,157,138,16],[147,179,181,154,22],
@@ -184,7 +252,7 @@ export function buildEast(phase,{box,site,tree,parked,sign}){
 
   // Trees and utility wires line the shoulder clear of the driveable lane.
   for(let j=0;j<11;j++){
-    const x=3887,z=4724+32*j
+    const x=3887,z=4810+25*j
     safeTree(x+4+r()*6,0,z+10,7+r()*4)
     box(x,3.23,z,.2,6.5,.2,'#685643')
     box(x,6.15,z,1.53,.14,.16,'#514a40',0,0,true)
@@ -193,7 +261,7 @@ export function buildEast(phase,{box,site,tree,parked,sign}){
       if(j===10)continue
       for(let k=0;k<4;k++){
         const f=(k+.5)/4
-        box(x+off,6.46-.59*Math.sin(Math.PI*f),z+f*32,.035,.035,8.05,'#41372c',0,.057*Math.cos(Math.PI*f),true)
+        box(x+off,6.46-.59*Math.sin(Math.PI*f),z+f*25,.035,.035,6.3,'#41372c',0,.072*Math.cos(Math.PI*f),true)
       }
     }
   }

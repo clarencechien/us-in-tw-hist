@@ -25,8 +25,8 @@ export function driveMode({scene,camera,controls,render,renderNow,stopTime,close
   }
   function visit(id,play){
     brake()
-    index=routes.findIndex(r=>r.kind===(id==='airport'?'forecourt':'alley'))
-    distance=id==='airport'?57:93
+    index=routes.findIndex(r=>id==='south'?r.name.startsWith('松山南側'):r.kind===(id==='airport'?'forecourt':'alley'))
+    distance={airport:57,sisi:38,south:1728}[id]
     routeSign=1
     manual=viewTarget=null
     cockpit=passenger=true
@@ -34,7 +34,8 @@ export function driveMode({scene,camera,controls,render,renderNow,stopTime,close
     updateRoute()
     auto(play)
     $('#seat').textContent='跟車視角'
-    if(!play)yaw=id==='airport'?-.48:-.51
+    if(!play)yaw={airport:-.48,sisi:-.51,south:-.32}[id]
+    else if(id==='south')yaw=-.32
     if(play)start()
     render()
   }
