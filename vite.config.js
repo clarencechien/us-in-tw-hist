@@ -9,8 +9,9 @@ export default defineConfig({
     {
       name: 'include-three-license',
       generateBundle() {
-        const fileName = 'taihoku-1945.webp'
-        this.emitFile({ type: 'asset', fileName, source: readFileSync('docs/' + fileName) })
+        for (const fileName of ['taihoku-1945.webp', 'taipei-1960s.geojson']) {
+          this.emitFile({ type: 'asset', fileName, source: readFileSync('docs/' + fileName) })
+        }
       },
       transformIndexHtml(html) {
         const license = readFileSync('node_modules/three/LICENSE', 'utf8')

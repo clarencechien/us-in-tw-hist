@@ -4,6 +4,7 @@ import {flightPose} from './flight.js'
 import {photos} from './photoLinks.js'
 
 const tourism=['景點資料','https://github.com/Yneq/Taipei_day_trip/blob/5d42abd1f424f96abdd31bd62d9c122710a3dc46/data/taipei-attractions.json']
+const village=['景點資料第 45 號','https://github.com/st9866101/taipei-travel-favorites/blob/9dd3bbd2eba33a141556c680d0a5e0d4589f48c5/src/data/AttractionsAll.json#L1815-L1836']
 const station=['2022 站點資料','https://github.com/NCUE-CS-AI-Applications-2026-Spring/dataset/blob/5307adb6ffd2643fd75b36b8c0ea58ed38913cf2/youbike_stations/taipei_youbike_stations.csv']
 const airfield=['OurAirports','https://github.com/davidmegginson/ourairports-data/blob/41d7249ba8ce1dee3e6224ef419b4796041b9206/airports.csv']
 const cards=['明信片索引','https://github.com/yunching0513/taiwan-historical-maps/blob/ab10a1dfb447bcbf372922eccdd08ba21dc87f82/data/postcards.js']
@@ -33,8 +34,8 @@ export const sites=[
     '松山街和機場分開查照。今日車站已改建，地面鐵道和沿河街屋需另核對。','songshan'),
   site('airport','松山機場',centre(airfield,'RCSS 現代機場參考點',25.067244,121.552822,14),
     '劍潭山遠景中可見基隆河、跑道與臺北 101，拍攝年代晚於本場景。1960 年代跑道端點、停機坪與機棚排列待查。','airport'),
-  site('sisi','四四南村',centre(station,'莊敬路與信義路口附近，站號 0070',25.032752,121.561645),
-    '從路口往南找保留區。近照可見連棟斜屋頂與磚牆，拍攝時村落已改建。當年排數、巷距和三張犁田地比例待查。','sisi','square','brick'),
+  site('sisi','四四南村',centre(village,'信義公民會館・松勤街 50 號',25.03131,121.56197,16),
+    '查照中心取今日保留區。近照可見連棟斜屋頂與磚牆，拍攝時村落已改建。當年排數、巷距和三張犁田地比例待查。','sisi','square','brick'),
   site('muzha','木柵',centre(station,'木柵公園周邊',24.987144,121.560627,14),
     '廟口照片只記錄今日街景。山腳的聚落、溪岸和耕作範圍待查。','muzha'),
   site('jingmei','景美',centre(station,'羅斯福路與景中街口',24.993254,121.541059),
@@ -71,11 +72,19 @@ export const layers=[
   ['Taipei_aerialphoto_1965','1965　中研院',[24.96609,121.40173,25.19986,121.67197]],
   ['Image_1963','1963　北市都發局',[24.95442,121.4397,25.11782,121.67826],'Image_Image_1963'],
   ['Image_1967','1967　北市都發局',[24.98713,121.43982,25.18282,121.631],'Image_Ortho_1967'],
+  ['Taipei_aerialphoto_1963','1963　中研院',[24.9579,121.46799,25.11809,121.63896]],
+  ['Taipei_aerialphoto_1964','1964　中研院',[24.96373,121.49082,25.05631,121.63856]],
+  ['Taipei_aerialphoto_1967','1967　中研院',[24.9579,121.46799,25.11809,121.63896]],
+  ['sinica_19670629','1967 年 6 月　中研院',[24.97185,121.53233,25.12556,121.70316]],
+  ['Taipei_aerialphoto_1968','1968　中研院',[24.95751,121.44048,25.21226,121.65967]],
+  ['Taiwan_Corona_1966','1966　CORONA 衛星',[23.22554,119.25316,25.47165,122.32178]],
+  ['Taiwan_Corona_1969','1969　CORONA 衛星',[23.5952,120.25561,25.64234,122.23724]],
   ['Taipei_aerialphoto_1944','1944　中研院・美軍航照',[24.97559,121.43521,25.10284,121.60037]]
 ].map(([id,title,[south,west,north,east],city])=>({
-  id,title,contains:({lat,lon})=>lat>=south&&lat<=north&&lon>=west&&lon<=east,
+  id,title,maxZoom:id.startsWith('Taiwan_Corona_')?16:18,
+  contains:({lat,lon})=>lat>=south&&lat<=north&&lon>=west&&lon<=east,
   tile:(z,x,y)=>city?'https://www.historygis.udd.gov.taipei/UDDWMTS/tile/'+city+'/'+z+'/'+y+'/'+x:
-    'https://gis.sinica.edu.tw/taipei/file-exists.php?img='+id+'-png-'+z+'-'+x+'-'+y,
+    'https://gis.sinica.edu.tw/'+(id.startsWith('Taiwan_Corona_')?'tileserver':'taipei')+'/file-exists.php?img='+id+'-png-'+z+'-'+x+'-'+y,
   map:({lat,lon},z)=>'https://cypresswoo.github.io/liugong_canal_map/#'+new URLSearchParams({z,ll:[lat,lon].join(','),o:id,op:100})
 }))
 

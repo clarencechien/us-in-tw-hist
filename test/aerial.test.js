@@ -55,3 +55,40 @@ test('1969 satellite links use only matching Taipei catalogue entries',()=>{
   assert.equal(coronaFrame(siteFor('山仔后')),null)
   assert.equal(sites.filter(coronaFrame).length,12)
 })
+
+test('historical layers respect the southern 1964 coverage and satellite tile limits',()=>{
+  const airport=siteFor('松山機場'),village=siteFor('四四南村')
+  const south=layers.find(l=>l.id==='Taipei_aerialphoto_1964')
+  assert.ok(south.contains(village))
+  assert.ok(!south.contains(airport))
+  assert.deepEqual([village.lat,village.lon],[25.03131,121.56197])
+  for(const year of [1966,1969]){
+    const layer=layers.find(l=>l.id==='Taiwan_Corona_'+year)
+    assert.equal(layer.maxZoom,16)
+    for(const site of [airport,village]){
+      assert.ok(layer.contains(site))
+      assert.ok(frameTiles(site,14,layer).some(t=>t.url===coronaFrame(site).url.replace('1969',year)))
+    }
+  }
+})
+
+test('both search centres lie inside each of the seven archived scene polygons',async()=>{
+  const {readFile}=await import('node:fs/promises')
+  const {features}=JSON.parse(await readFile(new URL('../docs/taipei-1960s.geojson',import.meta.url),'utf8'))
+  assert.equal(new Set(features.map(f=>f.properties.entityId)).size,7)
+  for(const {geometry,properties:p} of features){
+    assert.match(p.acquisitionDate,/^196[3469]-/)
+    assert.equal(new URL(p.browse).host,'ims.cr.usgs.gov')
+    assert.ok(p.browse.endsWith('/'+p.entityId+'.jpg'))
+    const ring=geometry.coordinates[0]
+    assert.deepEqual(ring[0],ring.at(-1))
+    for(const {lat,lon} of [siteFor('松山機場'),siteFor('四四南村')]){
+      let inside=false
+      for(let i=1;i<ring.length;i++){
+        const [x,y]=ring[i-1],[u,v]=ring[i]
+        if((y>lat)!==(v>lat)&&lon<x+(lat-y)*(u-x)/(v-y))inside=!inside
+      }
+      assert.ok(inside,p.entityId)
+    }
+  }
+})

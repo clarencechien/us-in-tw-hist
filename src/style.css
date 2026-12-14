@@ -615,6 +615,10 @@ body:not(.airborne) #filmPhotos{display:none}
 }
 
 @media(max-width:355px){.kicker #where{display:none}}
+#usgsScenes{margin:14px 0;background:#ede9dc;padding:10px 12px;border-radius:6px}
+#usgsScenes summary{cursor:pointer;font-weight:600}
+#sceneRows>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:8px 0;font-size:13px;border-top:1px solid #d7cfbb;font-variant-numeric:tabular-nums}
+#sceneRows a{font:13px monospace}
 #raidPhoto{margin-top:14px;padding:10px 0;border-block:1px solid #d7cfbb}
 #raidPhoto summary{font-weight:600;cursor:pointer}
 #raidImage{display:block;width:100%;height:auto;margin-bottom:5px}

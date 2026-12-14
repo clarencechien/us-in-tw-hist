@@ -55,12 +55,29 @@
 
 [三張犁・四四南村](https://clarencechien.github.io/us-in-tw-hist/#photos-sisi)　[松山機場](https://clarencechien.github.io/us-in-tw-hist/#photos-airport)　[圓山](https://clarencechien.github.io/us-in-tw-hist/#photos-yuanshan)　[山仔后美軍宿舍](https://clarencechien.github.io/us-in-tw-hist/#photos-quarters)
 
-環城飛行和分站導覽合計 24 個查照地點。按「查航照」暫停在當站，也能從「史料說明」進入。可選圖層依[公開索引](https://github.com/cypresswoo/liugong_canal_map/blob/a4104c03fbc6b28f282bc57aeb1267e6cb8da670/data/layers.js)的經緯度範圍篩選。預設查 1965 年北市都發局圖層，可選中研院同年圖層，部分地區另有 1944、1963 和 1967 年。只有按「載入航照」後才向圖資單位請求影像。外部地圖另有現代底圖，請先確認歷史影像已顯示。
+環城飛行和分站導覽合計 24 個查照地點。按「查航照」暫停在當站，也能從「史料說明」進入。可選圖層依[公開索引](https://github.com/cypresswoo/liugong_canal_map/blob/a4104c03fbc6b28f282bc57aeb1267e6cb8da670/data/layers.js)的經緯度範圍篩選。預設查 1965 年北市都發局圖層，可選中研院同年圖層，依地點另有 1944、1963、1964、1967、1968 年航照，另列 1966、1969 年 CORONA 衛星圖層。只有按「載入影像」後才向圖資單位請求影像。外部地圖另有現代底圖，請先確認歷史影像已顯示。
 
 | 查照地點 | 定位依據 | 照片可辨與尚待確認之處 |
 | --- | --- | --- |
-| 四四南村 | [2022 站點資料第 0070 站](https://github.com/NCUE-CS-AI-Applications-2026-Spring/dataset/blob/5307adb6ffd2643fd75b36b8c0ea58ed38913cf2/youbike_stations/taipei_youbike_stations.csv)在莊敬路與信義路口，鄰近信義公民會館 | 2007、2013 和 2024 年照片可辨保留眷舍，原聚落範圍、屋列數與周邊田界待查。 |
+| 四四南村 | [信義公民會館第 45 號景點資料](https://github.com/st9866101/taipei-travel-favorites/blob/9dd3bbd2eba33a141556c680d0a5e0d4589f48c5/src/data/AttractionsAll.json#L1815-L1836) 松勤街 50 號，僅定位今日保留區 | 2007、2013 和 2024 年照片可辨保留眷舍，原聚落範圍、屋列數與周邊田界待查。 |
 | 松山機場 | [OurAirports 的 RCSS](https://github.com/davidmegginson/ourairports-data/blob/41d7249ba8ce1dee3e6224ef419b4796041b9206/airports.csv) | 劍潭山望東區的照片出現臺北 101，僅供辨認近年跑道與河岸。當年的機棚、停機坪及跑道端點待查。 |
+
+### 松山機場與四四南村的影像查考
+
+從 [USGS 解密衛星影像的第三方索引快照](https://github.com/harryspacefromspace/declass-map/blob/debd87593b850f13d3bca42a6d6b63c87880e54a/available_scenes.geojson)的 108,067 筆資料，依拍攝日期及圖幅多邊形篩選出 [7 幅同時涵蓋兩個查照中心的紀錄](docs/taipei-1960s.geojson)。點兩站查照頁的片號可前往 USGS 預覽。預覽在查考環境回傳 403，還沒看到像片。範圍只能用來找圖，無法保證整座機場或村落完整入鏡。
+
+| 目錄拍攝日期 | 衛星 | 片號 |
+| --- | --- | --- |
+| 1969-02-11 | CORONA KH-4B | `DS1106-2086DA121`、`DS1106-2086DF114` |
+| 1966-09-27 | CORONA KH-4A | `DS1035-2100DA136` |
+| 1964-12-21 | CORONA KH-4A | `DS1015-1021DA109`、`DS1015-1021DF106` |
+| 1963-10-29、08-29 | ARGON KH-5 | `DS09059A021MC027`、`DS09058A021MC052` |
+
+飛機航照另查以下資料。尚未取得能核對這兩地的 1960 年代美軍實拍，未據此改動 3D 建物或田界。
+
+- [中研院單張航照的第三方目錄](https://github.com/chiteng369/taiwan-aerial-compare/blob/1a0dddfe95ad7ce08a30a4e2fb3a0ac156547462/public/data/photos-index.json)共 3,707 筆。1965 年 11 月 6 日的 54-0059 第 002 張外接矩形涵蓋機場參考點，但四角連成的圖幅沒有涵蓋該點。這批單張影像中，1960 年代沒有一張圖幅含任一查照中心。此結果僅限這批索引，拼接圖層需另查。
+- [美國國家檔案館照片指南 306.14](https://www.archives.gov/research/guides/still-pictures-guide.html)記載 1960 年艾森豪訪臺行程照片，未指明兩地空拍。[美國陸軍檔案 319.29（RC）](https://www.archives.gov/research/guide-fed-records/groups/319.html)收有臺灣地面及空中影像，年份為 1954 至 1957 年。
+- [g0v 城市流域筆記](https://github.com/g0v-data/g0v-hackmd-archive/blob/7490c66dd807dd3694e9809af22dcf164aec7f93/notes/uDvE6SpCTDCLmJZ2GwA58Q.md#L134-L135)提到 William Eggert 從松山起飛後於今日花博公園附近拍攝，未註明日期。筆記[另列影片 04:03](https://github.com/g0v-data/g0v-hackmd-archive/blob/7490c66dd807dd3694e9809af22dcf164aec7f93/notes/uDvE6SpCTDCLmJZ2GwA58Q.md#L264)為松山機場上空，尚未核對影像、年份和拍攝者。
 
 另比對[中研院 1969 CORONA 衛星影像的第三方目錄](https://github.com/kevinrose42/timemachine/blob/9456973a80cbd8d253484c2ead5fd9d96347bdf2/data/archives/taiwancorona.json)。12 個查照中心落在該目錄臺北區塊內，四四南村附近對應 `tw69_r7014_c13724`，松山機場對應 `tw69_r7012_c13724`。這些是地圖圖磚識別碼。查得索引，未讀到這些圖磚，無法確認地物或拍攝者。
 

@@ -1,6 +1,8 @@
 import {photos} from './photoLinks.js'
 import {sites,siteFor,layers,frameTiles,coronaFrame} from './aerial.js'
 
+import footprintData from '../docs/taipei-1960s.geojson?raw'
+
 export function bindPhotoViewer(stop){
   const $=selector=>document.querySelector(selector)
   const modal=$('#survey'),place=$('#surveySite'),source=$('#surveySource')
@@ -9,6 +11,20 @@ export function bindPhotoViewer(stop){
   const hashSite=()=>sites.find(s=>location.hash==='#photos-'+s.id)
   for(const [i,s] of sites.entries())place.add(new Option(String(i+1).padStart(2,'0')+'　'+s.name,s.id))
   // Keep the period photograph out of both the 3D textures and startup downloads.
+  const scenes=$('#usgsScenes')
+  const catalogue=JSON.parse(footprintData)
+  $('#sceneSource').href=catalogue.source
+  $('#footprints').href=import.meta.env.DEV?'./docs/taipei-1960s.geojson':'./taipei-1960s.geojson'
+  for(const {properties:p} of catalogue.features){
+    const row=document.createElement('div'),a=document.createElement('a')
+    a.href=p.browse
+    a.target='_blank'
+    a.rel='noreferrer'
+    a.textContent=p.entityId+' ↗'
+    const satellite=p.satellite.startsWith('KH-5')?'ARGON':'CORONA'
+    row.append(p.acquisitionDate.slice(0,10)+' · '+satellite+' '+p.satellite.split(' ')[0],a)
+    $('#sceneRows').append(row)
+  }
   const raid=$('#raidPhoto'),image=$('#raidImage')
   $('#raidSource').href=photos.raid[1]
   $('#raidFull').href=import.meta.env.DEV?'./docs/taihoku-1945.webp':'./taihoku-1945.webp'
@@ -21,13 +37,14 @@ export function bindPhotoViewer(stop){
     frame.replaceChildren()
     frame.hidden=true
     status.textContent='按下載入後才會連線至圖資單位。圖層範圍內也可能缺圖。'
-    $('#fetchSurvey').textContent='載入航照'
+    $('#fetchSurvey').textContent='載入影像'
   }
   function update(){
     layer=layers.find(l=>l.id===source.value)
+    zoom=Math.min(zoom,layer.maxZoom)
     $('#surveyMap').href=layer.map(site,zoom)
     $('#surveyMinus').disabled=zoom<=14
-    $('#surveyPlus').disabled=zoom>=18
+    $('#surveyPlus').disabled=zoom>=layer.maxZoom
     const metres=512*40075017*Math.cos(site.lat*Math.PI/180)/(256*2**zoom)
     $('#surveyWidth').textContent='視野寬約 '+Math.round(metres)+' 公尺'
     clear()
@@ -50,7 +67,7 @@ export function bindPhotoViewer(stop){
       clearTimeout(loading)
       if(failed===tiles.length){
         frame.hidden=true
-        status.textContent='無法取得此處航照。請換圖源或開啟外部地圖。'
+        status.textContent='無法取得此處影像。請換圖源或開啟外部地圖。'
       }else if(failed){
         status.textContent='部分圖磚無法載入。格紋處缺圖，無法判讀地貌。'
       }else status.textContent='已收到圖磚，北方朝上。內容未核實，空白區可能缺圖。'
@@ -68,6 +85,8 @@ export function bindPhotoViewer(stop){
     }
   }
   function choose(next){
+    scenes.open=false
+    scenes.hidden=next.id!=='airport'&&next.id!=='sisi'
     raid.open=false
     site=next
     zoom=site.zoom

@@ -1,0 +1,265 @@
+{
+  "type": "FeatureCollection",
+  "source": "https://github.com/harryspacefromspace/declass-map/blob/debd87593b850f13d3bca42a6d6b63c87880e54a/available_scenes.geojson",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              120.416,
+              24.816
+            ],
+            [
+              122.566,
+              25.083
+            ],
+            [
+              122.566,
+              25.216
+            ],
+            [
+              120.366,
+              24.95
+            ],
+            [
+              120.416,
+              24.816
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "entityId": "DS1106-2086DA121",
+        "acquisitionDate": "1969-02-11 00:00:00-06",
+        "satellite": "KH-4B",
+        "camera": "Aft",
+        "browse": "https://ims.cr.usgs.gov/browse/DIT/1106-2/086D/A/DS1106-2086DA121.jpg"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              120.4,
+              24.85
+            ],
+            [
+              122.6,
+              25.116
+            ],
+            [
+              122.55,
+              25.25
+            ],
+            [
+              120.4,
+              24.983
+            ],
+            [
+              120.4,
+              24.85
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "entityId": "DS1106-2086DF114",
+        "acquisitionDate": "1969-02-11 00:00:00-06",
+        "satellite": "KH-4B",
+        "camera": "Forward",
+        "browse": "https://ims.cr.usgs.gov/browse/DIT/1106-2/086D/F/DS1106-2086DF114.jpg"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              119.35,
+              24.766
+            ],
+            [
+              122.033,
+              24.983
+            ],
+            [
+              122.05,
+              25.15
+            ],
+            [
+              119.3,
+              24.916
+            ],
+            [
+              119.35,
+              24.766
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "entityId": "DS1035-2100DA136",
+        "acquisitionDate": "1966-09-27 00:00:00-05",
+        "satellite": "KH-4A",
+        "camera": "Aft",
+        "browse": "https://ims.cr.usgs.gov/browse/DIT/1035-2/100D/A/DS1035-2100DA136.jpg"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              121.1,
+              24.816
+            ],
+            [
+              123.6,
+              25.383
+            ],
+            [
+              123.583,
+              25.533
+            ],
+            [
+              121.016,
+              24.95
+            ],
+            [
+              121.1,
+              24.816
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "entityId": "DS1015-1021DA109",
+        "acquisitionDate": "1964-12-21 00:00:00-06",
+        "satellite": "KH-4A",
+        "camera": "Aft",
+        "browse": "https://ims.cr.usgs.gov/browse/DIT/1015-1/021D/A/DS1015-1021DA109.jpg"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              121.1,
+              24.833
+            ],
+            [
+              123.666,
+              25.4
+            ],
+            [
+              123.6,
+              25.55
+            ],
+            [
+              121.1,
+              24.983
+            ],
+            [
+              121.1,
+              24.833
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "entityId": "DS1015-1021DF106",
+        "acquisitionDate": "1964-12-21 00:00:00-06",
+        "satellite": "KH-4A",
+        "camera": "Forward",
+        "browse": "https://ims.cr.usgs.gov/browse/DIT/1015-1/021D/F/DS1015-1021DF106.jpg"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              117.796,
+              21.763
+            ],
+            [
+              122.871,
+              22.025
+            ],
+            [
+              122.629,
+              27.883
+            ],
+            [
+              117.31,
+              27.608
+            ],
+            [
+              117.796,
+              21.763
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "entityId": "DS09059A021MC027",
+        "acquisitionDate": "1963-10-29 00:00:00-06",
+        "satellite": "KH-5 (ARGON)",
+        "camera": "Mapping",
+        "browse": "https://ims.cr.usgs.gov/browse/DIT/9059A/021M/C/DS09059A021MC027.jpg"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              119.459,
+              21.342
+            ],
+            [
+              123.753,
+              22.18
+            ],
+            [
+              122.683,
+              27.148
+            ],
+            [
+              118.228,
+              26.277
+            ],
+            [
+              119.459,
+              21.342
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "entityId": "DS09058A021MC052",
+        "acquisitionDate": "1963-08-29 00:00:00-05",
+        "satellite": "KH-5 (ARGON)",
+        "camera": "Mapping",
+        "browse": "https://ims.cr.usgs.gov/browse/DIT/9058A/021M/C/DS09058A021MC052.jpg"
+      }
+    }
+  ]
+}

@@ -188,11 +188,11 @@
     <div class="panelhead"><h2 id="surveyTitle">逐站查航照</h2><button id="surveyClose" data-icon="close" aria-label="關閉查照"></button></div>
     <div class="surveyRow">
       <select id="surveySite" aria-label="選擇查照地點"></select>
-      <select id="surveySource" aria-label="選擇航照年代與來源"></select>
+      <select id="surveySource" aria-label="選擇航照或衛星影像"></select>
     </div>
     <p class="surveyMeta"><span id="surveyAnchor"></span> <a id="surveyCredit" target="_blank" rel="noreferrer"></a></p>
     <div class="surveyTools">
-      <button id="fetchSurvey">載入航照</button>
+      <button id="fetchSurvey">載入影像</button>
       <span id="surveyWidth"></span>
       <button id="surveyMinus" aria-label="縮小" data-icon="minus"></button>
       <button id="surveyPlus" aria-label="放大" data-icon="plus"></button>
@@ -202,6 +202,12 @@
     <a id="surveyMap" target="_blank" rel="noreferrer">在瑠公圳地圖開啟同一圖層 ↗</a>
     <p class="surveyMeta" id="surveySatellite" hidden>1969 CORONA 衛星影像 · <a id="surveyTile" target="_blank" rel="noreferrer"></a> ↗<br>
       <a href="https://github.com/kevinrose42/timemachine/blob/9456973a80cbd8d253484c2ead5fd9d96347bdf2/data/archives/taiwancorona.json" target="_blank" rel="noreferrer">目錄</a>收錄查照中心所在圖磚，內容待判讀。</p>
+    <details id="usgsScenes" hidden>
+      <summary>美國解密衛星影像 · 1963 至 1969 年</summary>
+      <p class="surveyMeta">這 7 幅影像的索引範圍涵蓋松山機場與四四南村的查照點。點片號前往 USGS 預覽。尚未核實雲量和地物，也未確認中研院採用哪些底片。</p>
+      <div id="sceneRows"></div>
+      <p class="surveyMeta">預覽若無法開啟，可在 <a href="https://earthexplorer.usgs.gov/" target="_blank" rel="noreferrer">EarthExplorer ↗</a> 查詢片號。<a id="footprints" download>下載圖幅範圍 GeoJSON</a> · <a id="sceneSource" target="_blank" rel="noreferrer">索引來源</a></p>
+    </details>
     <h3>照片對照 <small>1960 年代航照待核對</small></h3>
     <p id="surveyNote"></p>
     <div id="surveyPhotos"></div>
